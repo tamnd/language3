@@ -2,7 +2,7 @@
 
 The website of Language 3.0, and the place where the work is planned: the milestones and their checklists are issues here.
 
-Language 3.0 is a free and open way to learn a language. It has a path of small units, a handbook that explains the grammar, stories with the same people in each unit, and data that other projects can use. The first languages are Vietnamese, English, Chinese, Japanese, Esperanto and Latin, for people who speak English, Vietnamese or Chinese.
+Language 3.0 is a free and open way to learn a language. It has a path of small units, a handbook that explains the grammar, stories with the same people in each unit, and data that other projects can use. The first languages are Vietnamese, English, Chinese, Japanese, Esperanto, Latin and Neo-Sindarin, for people who speak English, Vietnamese or Chinese.
 
 ## State
 
@@ -64,4 +64,4 @@ You can help without code. A person who grew up with a language can read one uni
 
 ## Licence
 
-The code is under the MIT licence. Course content keeps the licence that is printed beside it.
+The code is under the MIT licence. Course content keeps the licence that is printed beside it. The Neo-Sindarin course is under CC BY-SA 4.0. It is not official, and the Tolkien Estate has not approved it.

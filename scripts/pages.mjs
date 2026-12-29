@@ -20,7 +20,7 @@ const DESKTOP = { width: 1280, height: 900 };
 const rules = [];
 for (const line of (await readFile(join(root, "_headers"), "utf8")).split("\n")) {
   if (line.startsWith("/")) rules.push([line.replace("*", ""), []]);
-  else if (line.trim()) rules.at(-1)[1].push(line.trim().split(/: (.*)/s).slice(0, 2));
+  else if (line.trim() && !line.trim().startsWith("! ")) rules.at(-1)[1].push(line.trim().split(/: (.*)/s).slice(0, 2));
 }
 
 const server = createServer(async (request, response) => {

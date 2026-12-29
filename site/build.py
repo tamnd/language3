@@ -22,6 +22,9 @@ ADDRESS = "https://language3.tamnd.com"
 GITHUB = "https://github.com/tamnd/"
 OPEN = ("read", "heard", "tried")
 WARN_FILES = 15_000
+LICENCES = {"CC-BY-SA-4.0": "CC BY-SA 4.0"}
+# The word data that must be credited with a name and a licence. The key is the start of `evidence`.
+SOURCES = {"Eldamo": ("https://pfstrack.github.io/eldamo/", "Paul Strack, CC BY 4.0")}
 
 
 def main():
@@ -118,6 +121,11 @@ class Site:
         info = self.languages[target]["info"]
         direction = ' dir="rtl"' if info["direction"] == "rtl" else ""
         return f'<{tag} lang="{self.lang(target)}"{direction}{more}>{text}</{tag}>'
+
+    def licence(self, target):
+        """The name of the licence that a course has for itself, and the address of its text. Most courses have none yet."""
+        name = self.languages[target]["info"].get("licence")
+        return name and (LICENCES[name], f"{GITHUB}language3-courses/blob/{self.pins['courses']['commit']}/languages/{target}/LICENSE")
 
     def open_units(self, target):
         return [u for u in self.languages[target]["units"].values() if u["state"] in OPEN]
@@ -263,6 +271,8 @@ class Site:
 <p><b>{e(t['readers_wanted'])}</b>{t['space']}{e(self.fill(t, 'readers_text', target))}{t['space']}<a href="{GITHUB}language3-courses/labels/lang%2F{target}">{e(t['help_link'])}</a></p>
 </section>"""]
         if course:
+            if course["about"]:
+                parts.insert(0, f'<section aria-labelledby="about"><h2 id="about">{e(t["about_title"])}</h2><p>{e(course["about"])}</p></section>')
             parts.append(self.exercise(t, target))
             unread = "" if course["state"] in OPEN else f'<p class="note">{e(t["notes_unread"])}</p>'
             points = [p for p in course["grammar"] if p["title"] and p["text"] and p.get("yours")]
@@ -291,7 +301,7 @@ class Site:
         under = "" if own == name and course is None else f'<p>{e(title if course else name)}</p>'
         self.page(t, f"/learn/{target}/", f"{title} | {t['title']}", about, f"""\
 <header class="big"><h1>{self.span(target, e(own))}</h1>{under}</header>
-{"".join(parts)}""", "language")
+{"".join(parts)}""", "language", self.licence(target) and self.fill(t, "footer_licence_own", target, licence=self.licence(target)[0]))
 
     def handbook(self, t):
         self.page(t, "/handbook/", f"{t['handbook_title']} | {t['title']}", t["handbook_text"], f"""\
@@ -313,9 +323,15 @@ class Site:
         people = (f"<p>{e(t['credits_readers'])}</p><ul>" + "".join(
             f"<li>{e(r)}: {e(', '.join(self.name(t, x) for x in dict.fromkeys(where)))}</li>" for r, where in readers.items())
             + "</ul>") if readers else f"<p>{e(t['credits_nobody'])}</p>"
-        sources = "".join(f"<li>{e(self.name(t, x))}: {e(b)}, {len(ids)} {e(t['credits_words'])}</li>"
+        def book(b):
+            return f'<a href="{SOURCES[b][0]}">{e(b)}</a> ({e(SOURCES[b][1])})' if b in SOURCES else e(b)
+
+        sources = "".join(f"<li>{e(self.name(t, x))}: {book(b)}, {len(ids)} {e(t['credits_words'])}</li>"
                           for x, d in books.items() for b, ids in sorted(d.items()))
         sources = f"<ul>{sources}</ul>" if sources else f"<p>{e(t['credits_no_sources'])}</p>"
+        own = "".join(f'<li>{e(self.name(t, x))}: <a href="{self.licence(x)[1]}">{e(self.licence(x)[0])}</a></li>'
+                      for x in self.languages if self.licence(x))
+        own = f"<p>{e(t['credits_licence_own'])}</p><ul>{own}</ul>" if own else ""
         commit = self.pins["courses"]["commit"]
         version = self.pins["lhb"]["wheel"].split("/")[-2]
         self.page(t, "/credits/", f"{t['credits_title']} | {t['title']}", t["credits_fonts"], f"""\
@@ -328,7 +344,7 @@ class Site:
 <li>{e(t['credits_lhb'])} <a href="{GITHUB}language3-agent/releases/tag/{version}"><code>{version}</code></a></li>
 </ul>
 <p>{e(t['credits_fonts'])} <a href="{self.assets['commissioner-OFL.txt']}">{e(t['credits_fonts_licence'])}</a></p>
-<h2>{e(t['credits_licence'])}</h2><p>{e(t['credits_licence_text'])}</p>""")
+<h2>{e(t['credits_licence'])}</h2><p>{e(t['credits_licence_text'])}</p>{own}""")
 
     def missing(self, t):
         self.page(t, "/404.html", f"{t['missing_title']} | {t['title']}", t["missing_text"], f"""\
@@ -336,7 +352,7 @@ class Site:
 <p class="lead">{e(t['missing_text'])}</p>
 <p><a href="{t['prefix']}/">{e(t['missing_link'])}</a></p>""")
 
-    def page(self, t, path, title, about, body, kind="text"):
+    def page(self, t, path, title, about, body, kind="text", licence=None):
         """One page with its frame. The same path exists in each language of the interface."""
         real = path != "/404.html"
         speak = "".join(
@@ -376,7 +392,7 @@ class Site:
 <main id="main">
 {body}
 </main>
-<footer><p>{e(t['footer_licence'])}</p><p>{e(t['footer_privacy'])}{t['space']}<a href="{GITHUB}language3">{e(t['footer_source'])}</a></p></footer>
+<footer><p>{e(licence or t['footer_licence'])}</p><p>{e(t['footer_privacy'])}{t['space']}<a href="{GITHUB}language3">{e(t['footer_source'])}</a></p></footer>
 </body>
 </html>
 """
@@ -427,6 +443,7 @@ class Site:
 
 
 # The browser loads only files of this site. It runs no script and no style that stands in a page.
+# With `no-transform`, Cloudflare does not add its script that counts visitors to a page.
 HEADERS = """\
 /*
   Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
@@ -435,8 +452,10 @@ HEADERS = """\
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), geolocation=(), microphone=(), payment=(), usb=()
   Cross-Origin-Opener-Policy: same-origin
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
 
 /static/*
+  ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
 """
 
