@@ -1,4 +1,0 @@
-- Changed: The site has a new design with a white page, one font and large names of the languages.
-- Added: A button changes the site to a dark theme, and the browser keeps the choice.
-- Added: Each change on `main` goes online at language3.tamnd.com after the checks.
-- Removed: The file `site/signs.toml`. A language needs no colour of its own.
