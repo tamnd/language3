@@ -1,0 +1,100 @@
+# The words of the site in English. `{name}` is the name of a language in the sentence.
+code = "en"
+lang = "en"
+own = "English"
+prefix = ""
+order = 1
+first = ["vi", "ja", "zh"]     # the language of the exercise on the first page
+lower_names = false            # true when the name of a language has a small letter in a sentence
+
+title = "Language 3.0"
+tagline = "A free and open way to learn a language"
+i_speak = "I speak"
+menu = "Menu"
+skip = "Go to the text"
+nav_languages = "Languages"
+nav_handbook = "Handbook"
+nav_credits = "Credits"
+nav_help = "Help us"
+
+home_about = "Learn {names} with small units, a handbook and stories. Free, with no account."
+try_title = "Say it in {name}"
+try_words = "Words"
+try_ask = "Which line says this?"
+try_right = "Yes. Word by word:"
+try_wrong = "No. This line says:"
+try_answer = "Show the answer"
+try_next = "Next question"
+try_note = "This is a sample. No native reader has read it yet."
+try_note_expert = "This is a sample. No expert has read it yet."
+
+list = [", ", " or "]           # how a list of names is written
+space = " "                    # what stands between two sentences
+pick_title = "What do you want to learn?"
+pick_none = "No course is open yet. Each sign leads to a page that says how far the work is."
+sample_ready = "sample unit written"
+sample_none = "in preparation"
+course_open = "units open"
+
+how_title = "How it will work"
+how = [
+  ["Small units", "Each unit has one task from real life: order food, ask the way, talk to a neighbour. You learn the words and the patterns that the task needs."],
+  ["Your own language", "You read the explanations in English. The program compares the new language with English and shows only what is different."],
+  ["Read by people", "A program can check the form of a sentence. Only a person can say that it is natural. So a unit opens after a named person has read it."],
+]
+help_title = "Can you help for one hour?"
+help_text = "A person who grew up with a language can read one unit in one or two hours. You do not need to write a program."
+help_link = "See the open tasks on GitHub"
+help_no_code = "The tasks with the label `no-code` need no programming."
+
+page_title = "{name} for English speakers"
+state_title = "How far is it?"
+state_closed = "This course is not open yet."
+state_open = "{open} units are open."
+state_planned = "The plan of level A1 has {planned} units."
+state_none = "No unit is written yet."
+state_written = "{written} of them is written as a sample. The checks of the program pass. No native reader has read it yet."
+state_written_expert = "{written} of them is written as a sample. The checks of the program pass. {name} has few or no native speakers, so an expert must read it. No expert has read it yet."
+state_heard = "There is no audio yet."
+sample_task = "The task of the sample"
+readers_wanted = "We look for a reader."
+readers_text = "Do you speak {name} well? One unit takes one or two hours."
+different_title = "What is different from English"
+different_new = "In {name}"
+different_yours = "In English"
+sounds_title = "Sounds that need practice"
+sounds_text = "Say the words of each group aloud and listen for the difference."
+sounds_hard = "new for you"
+notes_unread = "A program checked the form of these texts. No teacher has read them yet."
+same_title = "You read this page in English"
+same_text = "So there is nothing to explain in {name} here. Choose the language that the learner speaks:"
+
+handbook_title = "The handbook"
+handbook_text = "The handbook explains the grammar, the sounds and the script of a language in short sections. You can read it from start to end, or open one page when you have a question."
+handbook_get = "Get the newest version"
+handbook_where = "The books are files on GitHub. The page of each version lists what is in it."
+handbook_state = "This is early work. No teacher has read the handbook yet, so it can have mistakes."
+handbook_more = "Read the text on GitHub"
+
+credits_title = "Credits"
+credits_people = "People"
+credits_nobody = "No native reader and no teacher has read a unit yet. The names of the readers will stand here, in the form that they want."
+credits_readers = "These people have read the units:"
+credits_sources = "Sources of the words"
+credits_sources_text = "For a language with few or no native speakers, each word names a dictionary that has it."
+credits_words = "words"
+credits_no_sources = "No unit in this version names a dictionary."
+credits_made = "What the site is made from"
+credits_courses = "The course data, commit"
+credits_lhb = "The program that joins the courses, version"
+credits_fonts = "The letters on the signs are Phudu by the Phudu Project Authors. The text is Andada Pro by the Andada Pro Project Authors. Both have the SIL Open Font License 1.1."
+credits_licence = "Licence"
+credits_licence_text = "The code is under the MIT licence. The licence of the course data is not chosen yet, so all rights in the data are reserved for now."
+
+missing_title = "This page does not exist"
+missing_text = "The address can have a mistake, or the page has moved."
+missing_link = "Go to the first page"
+
+footer_licence = "Code: MIT licence. Course data: all rights reserved for now."
+footer_privacy = "This site has no cookies, no trackers and no account."
+footer_source = "Source on GitHub"

@@ -1,0 +1,10 @@
+{
+  "root": true,
+  "extends": ["html-validate:recommended", "html-validate:document"],
+  "rules": {
+    "long-title": "off",
+    "no-trailing-whitespace": "off",
+    "require-sri": "off",
+    "void-style": ["error", { "style": "omit" }]
+  }
+}

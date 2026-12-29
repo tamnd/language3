@@ -10,3 +10,13 @@ updates:
       github-actions:
         patterns: ["*"]
     labels: [kind/ci]
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      check-tools:
+        patterns: ["*"]
+    labels: [kind/ci]
