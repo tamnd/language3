@@ -1,0 +1,11 @@
+# The site is a set of static files on Cloudflare. No program runs there: the files answer each request.
+name = "language3"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "language3.tamnd.com", custom_domain = true }]
+
+[assets]
+directory = "../build"
+html_handling = "auto-trailing-slash"
+not_found_handling = "404-page"

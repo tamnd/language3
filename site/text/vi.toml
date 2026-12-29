@@ -16,6 +16,9 @@ nav_languages = "Ngôn ngữ"
 nav_handbook = "Sổ tay"
 nav_credits = "Nguồn"
 nav_help = "Giúp chúng tôi"
+theme_light = "Sáng"
+theme_dark = "Tối"
+theme = "Giao diện tối"
 
 home_about = "Học {names} bằng các bài ngắn, sổ tay và truyện. Miễn phí, không cần tài khoản."
 try_title = "Nói thử bằng {name}"
@@ -31,7 +34,7 @@ try_note_expert = "Đây là bài mẫu. Chưa có chuyên gia nào đọc lại
 list = [", ", " hay "]
 space = " "
 pick_title = "Bạn muốn học tiếng gì?"
-pick_none = "Chưa có khóa học nào mở. Mỗi tấm biển dẫn tới một trang cho biết công việc đã làm tới đâu."
+pick_none = "Chưa có khóa học nào mở. Mỗi tên dẫn tới một trang cho biết công việc đã làm tới đâu."
 sample_ready = "đã có bài mẫu"
 sample_none = "đang chuẩn bị"
 course_open = "bài đã mở"
@@ -87,7 +90,8 @@ credits_no_sources = "Trong phiên bản này chưa có bài nào ghi tên từ 
 credits_made = "Trang này được làm từ đâu"
 credits_courses = "Dữ liệu khóa học, commit"
 credits_lhb = "Chương trình ghép khóa học, phiên bản"
-credits_fonts = "Chữ trên biển là Phudu của nhóm Phudu Project Authors. Chữ trong bài là Andada Pro của nhóm Andada Pro Project Authors. Cả hai dùng giấy phép SIL Open Font License 1.1."
+credits_fonts = "Chữ trên trang là Commissioner của nhóm Commissioner Project Authors. Phông chữ dùng giấy phép SIL Open Font License 1.1."
+credits_fonts_licence = "Đọc giấy phép của phông chữ"
 credits_licence = "Giấy phép"
 credits_licence_text = "Mã nguồn dùng giấy phép MIT. Giấy phép của dữ liệu khóa học chưa được chọn, nên hiện nay mọi quyền với dữ liệu được giữ lại."
 
@@ -96,5 +100,5 @@ missing_text = "Có thể địa chỉ bị sai, hoặc trang đã chuyển đi 
 missing_link = "Về trang đầu"
 
 footer_licence = "Mã nguồn: giấy phép MIT. Dữ liệu khóa học: hiện nay giữ mọi quyền."
-footer_privacy = "Trang này không dùng cookie, không theo dõi và không cần tài khoản."
+footer_privacy = "Trang này không dùng cookie, không theo dõi và không cần tài khoản. Trình duyệt chỉ nhớ bạn chọn giao diện sáng hay tối."
 footer_source = "Mã nguồn trên GitHub"

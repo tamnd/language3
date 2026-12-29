@@ -20,3 +20,10 @@ updates:
       check-tools:
         patterns: ["*"]
     labels: [kind/ci]
+  - package-ecosystem: npm
+    directory: /deploy
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    labels: [kind/ci]

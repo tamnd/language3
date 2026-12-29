@@ -87,15 +87,12 @@ class Site:
             missing = self.texts[0].keys() ^ t.keys()
             if missing:
                 raise SystemExit(f"site/text/{t['code']}.toml: these lines are only in one of two files: {missing}")
-        signs = tomllib.loads((SITE / "signs.toml").read_text(encoding="utf-8"))
         self.languages = {}
         for name, part in courses.languages.items():
-            free = signs["free"]["signs"]
             self.languages[name] = {
                 "info": part["files"]["language"].data,
                 "plan": part["files"]["plan"].data["units"],
                 "units": {u: f.data for u, f in part["units"].items()},
-                "sign": signs["signs"].get(name) or free[number(name) % len(free)],
             }
         self.sources = courses.sources()
         self.courses = {(t, t2["code"]): join(courses, f"{t}-from-{t2['code']}")
@@ -167,7 +164,7 @@ class Site:
                        for w, g in zip(s["words"], s["gloss"], strict=True))
         return f'<span class="gloss">{rows}</span>'
 
-    def exercise(self, t, target, level):
+    def exercise(self, t, target):
         found = self.exercises(t, target)
         if not found:
             return ""
@@ -198,40 +195,39 @@ class Site:
 </div>""")
         note = t["try_note_expert"] if expert else t["try_note"]
         return f"""\
-<section class="try board sign-{target}" aria-labelledby="try">
-<{level} id="try">{e(self.fill(t, 'try_title', target))}</{level}>
-<div class="card">{"".join(parts)}</div>
+<section class="try" aria-labelledby="try">
+<h2 id="try">{e(self.fill(t, 'try_title', target))}</h2>
+<div>{"".join(parts)}</div>
 {'' if self.open_units(target) else f'<p class="note">{e(note)}</p>'}
 </section>"""
 
     # The pages
 
     def home(self, t):
-        code_ = t["code"]
-        first = next((x for x in (*t["first"], *self.languages)
-                      if x != code_ and x in self.languages and self.exercises(t, x)), None)
-        signs = []
-        for target, d in sorted(self.languages.items(), key=lambda x: x[0] == code_):  # the own language is last
+        code_, rows = t["code"], []
+        order = [*t["first"], *(x for x in self.languages if x not in t["first"] and x != code_), code_]  # the own is last
+        for target in (x for x in order if x in self.languages):
+            d = self.languages[target]
             opened = len(self.open_units(target))
             state = (f"{opened} {t['course_open']}" if opened else t["sample_ready"] if d["units"] else t["sample_none"])
-            signs.append(
-                f'<li><a class="board sign-{target}" href="{t["prefix"]}/learn/{target}/">'
-                f'{self.span(target, e(d["info"]["name"]["own"]), "strong")}'
-                f'<span>{e(self.name(t, target))}</span><small>{e(state)}</small></a></li>')
-        names = [self.name(t, x, sentence=True) for x in self.languages if x != code_]
+            rows.append(
+                f'<li><a href="{t["prefix"]}/learn/{target}/">{self.span(target, e(d["info"]["name"]["own"]), "strong")} '
+                f'<span><b>{e(self.name(t, target))}</b> {e(state)}</span></a></li>')
+        names = [self.name(t, x, sentence=True) for x in order if x in self.languages and x != code_]
         names = t["list"][1].join([t["list"][0].join(names[:-1]), names[-1]])
+        first = next((x for x in order if x != code_ and self.exercises(t, x)), None)
         how = "".join(f"<li><h3>{e(a)}</h3><p>{e(b)}</p></li>" for a, b in t["how"])
         any_open = any(self.open_units(x) for x in self.languages)
-        hero = self.exercise(t, first, "h1") if first else f"<h1>{e(t['tagline'])}</h1>"
         about = t["home_about"].format(names=names)
         self.page(t, "/", f"{t['title']}: {t['tagline']}", about, f"""\
-{hero}
+<h1>{e(t['tagline'])}</h1>
 <p class="lead">{e(about)}</p>
 <section id="languages" aria-labelledby="pick">
 <h2 id="pick">{e(t['pick_title'])}</h2>
 {'' if any_open else f"<p>{e(t['pick_none'])}</p>"}
-<ul class="signs">{"".join(signs)}</ul>
+<ul class="names">{"".join(rows)}</ul>
 </section>
+{self.exercise(t, first) if first else ""}
 <section aria-labelledby="how"><h2 id="how">{e(t['how_title'])}</h2><ol class="how">{how}</ol></section>
 {self.help(t)}""", "home")
 
@@ -240,7 +236,7 @@ class Site:
 <section id="help" class="help" aria-labelledby="help-title">
 <h2 id="help-title">{e(t['help_title'])}</h2>
 <p>{e(t['help_text'])}</p>
-<p><a class="button" href="{GITHUB}language3-courses/labels/no-code">{e(t['help_link'])}</a></p>
+<p><a href="{GITHUB}language3-courses/labels/no-code">{e(t['help_link'])}</a></p>
 <p><small>{code(t['help_no_code'])}</small></p>
 </section>"""
 
@@ -267,7 +263,7 @@ class Site:
 <p><b>{e(t['readers_wanted'])}</b>{t['space']}{e(self.fill(t, 'readers_text', target))}{t['space']}<a href="{GITHUB}language3-courses/labels/lang%2F{target}">{e(t['help_link'])}</a></p>
 </section>"""]
         if course:
-            parts.append(self.exercise(t, target, "h2"))
+            parts.append(self.exercise(t, target))
             unread = "" if course["state"] in OPEN else f'<p class="note">{e(t["notes_unread"])}</p>'
             points = [p for p in course["grammar"] if p["title"] and p["text"] and p.get("yours")]
             if points:
@@ -285,7 +281,7 @@ class Site:
                 parts.append(f'<section aria-labelledby="sounds"><h2 id="sounds">{e(t["sounds_title"])}</h2>'
                              f'<p>{e(t["sounds_text"])}</p>{unread}<ul class="sounds">{rows}</ul></section>')
         else:
-            links = "".join(f'<li><a class="button" lang="{o["lang"]}" hreflang="{o["lang"]}" href="{o["prefix"]}/learn/{target}/">{e(o["own"])}</a></li>'
+            links = "".join(f'<li><a lang="{o["lang"]}" hreflang="{o["lang"]}" href="{o["prefix"]}/learn/{target}/">{e(o["own"])}</a></li>'
                             for o in self.texts if (target, o["code"]) in self.courses)
             parts.append(f'<section aria-labelledby="same"><h2 id="same">{e(t["same_title"])}</h2>'
                          f'<p>{e(self.fill(t, "same_text", target))}</p><ul class="row">{links}</ul></section>')
@@ -294,7 +290,7 @@ class Site:
         about = f"{title}. {t['state_open'].format(open=len(self.open_units(target))) if self.open_units(target) else t['state_closed']}"
         under = "" if own == name and course is None else f'<p>{e(title if course else name)}</p>'
         self.page(t, f"/learn/{target}/", f"{title} | {t['title']}", about, f"""\
-<header class="board big sign-{target}"><h1>{self.span(target, e(own))}</h1>{under}</header>
+<header class="big"><h1>{self.span(target, e(own))}</h1>{under}</header>
 {"".join(parts)}""", "language")
 
     def handbook(self, t):
@@ -302,7 +298,7 @@ class Site:
 <h1>{e(t['handbook_title'])}</h1>
 <p class="lead">{e(t['handbook_text'])}</p>
 <p class="state">{e(t['handbook_state'])}</p>
-<p><a class="button" href="{GITHUB}language3-handbook/releases/latest">{e(t['handbook_get'])}</a></p>
+<p><a href="{GITHUB}language3-handbook/releases/latest">{e(t['handbook_get'])}</a></p>
 <p>{e(t['handbook_where'])}{t['space']}<a href="{GITHUB}language3-handbook">{e(t['handbook_more'])}</a></p>""")
 
     def credits(self, t):
@@ -331,14 +327,14 @@ class Site:
 <li>{e(t['credits_courses'])} <a href="{GITHUB}language3-courses/tree/{commit}"><code>{commit[:12]}</code></a></li>
 <li>{e(t['credits_lhb'])} <a href="{GITHUB}language3-agent/releases/tag/{version}"><code>{version}</code></a></li>
 </ul>
-<p>{e(t['credits_fonts'])} <a href="{self.assets['phudu-OFL.txt']}">Phudu</a>, <a href="{self.assets['andada-pro-OFL.txt']}">Andada Pro</a></p>
+<p>{e(t['credits_fonts'])} <a href="{self.assets['commissioner-OFL.txt']}">{e(t['credits_fonts_licence'])}</a></p>
 <h2>{e(t['credits_licence'])}</h2><p>{e(t['credits_licence_text'])}</p>""")
 
     def missing(self, t):
         self.page(t, "/404.html", f"{t['missing_title']} | {t['title']}", t["missing_text"], f"""\
 <h1>{e(t['missing_title'])}</h1>
 <p class="lead">{e(t['missing_text'])}</p>
-<p><a class="button" href="{t['prefix']}/">{e(t['missing_link'])}</a></p>""")
+<p><a href="{t['prefix']}/">{e(t['missing_link'])}</a></p>""")
 
     def page(self, t, path, title, about, body, kind="text"):
         """One page with its frame. The same path exists in each language of the interface."""
@@ -363,18 +359,19 @@ class Site:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(title)}</title>
 <meta name="description" content="{e(about)}">
-<meta name="color-scheme" content="light dark">
 <link rel="icon" href="{self.assets['icon.svg']}" type="image/svg+xml">
-<link rel="preload" href="{self.assets['phudu.woff2']}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{self.assets['commissioner.woff2']}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{self.assets['style.css']}">
+<script src="{self.assets['theme.js']}"></script>
 {links}
 {script}</head>
 <body class="{kind}">
 <a class="skip" href="#main">{e(t['skip'])}</a>
 <header class="top">
-<a class="brand" href="{t['prefix']}/">Language <b>3.0</b></a>
-<nav class="speak" aria-label="{e(t['i_speak'])}"><span aria-hidden="true">{e(t['i_speak'])}</span><ul>{speak}</ul></nav>
+<a class="brand" href="{t['prefix']}/">Language 3.0</a>
 <nav class="pages" aria-label="{e(t['menu'])}"><ul>{nav}</ul></nav>
+<nav class="speak" aria-label="{e(t['i_speak'])}"><ul>{speak}</ul></nav>
+<button type="button" class="theme" aria-label="{e(t['theme'])}" hidden><span class="to-dark">{e(t['theme_dark'])}</span><span class="to-light">{e(t['theme_light'])}</span></button>
 </header>
 <main id="main">
 {body}
@@ -394,8 +391,6 @@ class Site:
             data = p.read_bytes()
             if p.suffix == ".css":
                 data = re.sub(r"url\(([\w.-]+)\)", lambda m: f"url({self.assets[m[1]]})", data.decode())
-                # A page has no style of its own, because the header Content-Security-Policy does not let it in.
-                data += "".join(f".sign-{x}{{--sign:{d['sign'][0]};--ink:{d['sign'][1]}}}\n" for x, d in self.languages.items())
                 data = data.encode()
             name = f"/static/{p.stem}.{hashlib.sha256(data).hexdigest()[:10]}{p.suffix}"
             self.assets[p.name] = name
