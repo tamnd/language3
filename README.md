@@ -6,7 +6,7 @@ Language 3.0 is a free and open way to learn a language. It has a path of small 
 
 ## State
 
-The site is not online yet. The work starts with the first milestone.
+The site is not online yet. This repository builds its first pages. No course is open, because no native reader has read a unit yet. The pages say so.
 
 ## The repositories
 
@@ -20,6 +20,33 @@ The site is not online yet. The work starts with the first milestone.
 | [language3-app](https://github.com/tamnd/language3-app) | The app of Language 3.0 and its engine |
 
 The plan of the work is in the [milestone issues of tamnd/language3](https://github.com/tamnd/language3/issues?q=is%3Aissue+label%3Akind%2Ftracking).
+
+## Build the site
+
+You need [uv](https://docs.astral.sh/uv/) and Git. The checks also need Node 24 and Google Chrome.
+
+```sh
+python3 site/build.py   # writes the pages to the folder build
+scripts/ci.sh           # builds the site and runs all checks
+node scripts/pages.mjs --shots /tmp/shots / /vi/learn/ja/   # pictures for a phone and a desktop, light and dark
+```
+
+The result is static files: HTML, one style sheet, one small script and two fonts. The pages work without the script. The file `_headers` lets a page load only files of this site, and it blocks scripts and styles that stand in a page. Nothing here puts the site online.
+
+## Where the data comes from
+
+The site has no course text of its own. The file [pins.toml](pins.toml) names one commit of [language3-courses](https://github.com/tamnd/language3-courses) and one release of `lhb` from [language3-agent](https://github.com/tamnd/language3-agent) with its SHA-256. The build fetches exactly these two and joins each language with the texts for each group of learners, as `lhb join` does. To take newer data, change the commit in `pins.toml`. To try data on your computer, use `python3 site/build.py --courses FOLDER`.
+
+## Add a language
+
+- **A language to learn:** add its folder to language3-courses and change the pin. The site then has a page for it in each language of the interface, with no change here. The page shows a question when the language has a unit. If you want a colour of its own for the sign, add a line to [site/signs.toml](site/signs.toml).
+- **A language of the interface:** copy `site/text/en.toml` to a new file and translate it. The build stops when a line is missing. The course data must have texts for these learners too.
+
+## The checks
+
+- `scripts/links.py`: each internal link and anchor, the site map, and at most 100 KB for a page without its fonts.
+- `html-validate`: the HTML of each page.
+- `scripts/pages.mjs`: each page in Chrome with the headers of `_headers`. It looks for messages of the browser, loads from other sites, parts that are wider than a small phone, and faults that axe finds in light and in dark. It also answers a question with and without a script.
 
 ## Help
 

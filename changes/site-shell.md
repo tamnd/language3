@@ -1,0 +1,1 @@
+- Added: The first pages of the site, in English, Vietnamese and Chinese: a question that works without a script, a page for each language, the handbook and the credits. The site is not online yet.
