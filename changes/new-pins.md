@@ -1,1 +1,0 @@
-- Changed: The site uses version 0.1.0 of the courses and of `lhb`. It now shows the sample unit of Chinese.
