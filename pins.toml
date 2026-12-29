@@ -3,9 +3,9 @@
 # The course data. The commit is the hash of the content, so Git refuses other files.
 [courses]
 repository = "https://github.com/tamnd/language3-courses"
-commit = "1f8a8250687b0659f7e9b86826447242ab9cbc65"
+commit = "e1a13a44bf4cd9de22b927558d27f90f767c356e"
 
 # The program that joins a language with the texts of the learners.
 [lhb]
-wheel = "https://github.com/tamnd/language3-agent/releases/download/v0.0.5/lhb-0.0.5-py3-none-any.whl"
-sha256 = "361a31c6a4c7aa82aca14719664f04414daa8d798663e93f6b0b4af11b2fc292"
+wheel = "https://github.com/tamnd/language3-agent/releases/download/v0.1.0/lhb-0.1.0-py3-none-any.whl"
+sha256 = "f19ef5bc8637fc3923d6450ace52328f1102d4d938534c5a8407ddbdeeb16912"
