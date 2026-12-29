@@ -1,0 +1,3 @@
+- Added: The page of Neo-Sindarin for people who speak English, Vietnamese or Chinese. It says that the course is not official, and it shows the licence CC BY-SA 4.0.
+- Added: Each language page says what the course is about. The credits name Eldamo by Paul Strack.
+- Fixed: Cloudflare does not add its script that counts visitors to the pages. The rules of the site did not let this script run, but the script was in the pages.

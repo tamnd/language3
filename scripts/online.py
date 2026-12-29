@@ -33,7 +33,7 @@ def rules(text):
     for line in text.splitlines():
         if line.startswith("/"):
             out.append((line.rstrip("*"), {}))
-        elif line.strip():
+        elif line.strip() and not line.strip().startswith("! "):  # `! Name` removes a header, and the next line sets it again
             name, value = line.strip().split(": ", 1)
             out[-1][1][name] = value
     return out
