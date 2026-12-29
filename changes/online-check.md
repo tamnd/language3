@@ -1,0 +1,2 @@
+- Fixed: A page that a reader opens with http goes to https.
+- Changed: The check of the site online shows the first text that is different.
