@@ -41,7 +41,7 @@ The font is [Commissioner](https://github.com/kosbarts/Commissioner). It has the
 
 ## Put the site online
 
-The job `deploy` of [ci.yml](.github/workflows/ci.yml) runs after each merge to `main`. It takes the files that passed the checks and puts them on Cloudflare as static files. The settings are in [deploy/wrangler.toml](deploy/wrangler.toml). The keys are in the GitHub environment `production`, and only the branch `main` can use them. Then `scripts/online.py` compares each file online with the build, and it checks the headers, the page for a wrong address and the way from http to https.
+The job `deploy` of [ci.yml](.github/workflows/ci.yml) runs after each merge to `main`. It takes the files that passed the checks and puts them on Cloudflare as static files. The settings are in [deploy/wrangler.toml](deploy/wrangler.toml). The keys are in the GitHub environment `production`, and only the branch `main` can use them. Then `scripts/online.py` compares each file online with the build, and it checks the headers and the page for a wrong address. A page that a reader opens with http goes to https with the script `theme.js`, because Cloudflare has one switch for this for all sites of the domain.
 
 ## Where the data comes from
 

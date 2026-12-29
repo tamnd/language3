@@ -2,7 +2,7 @@
 """Compare the site online with the folder build. usage: online.py [FOLDER] [ADDRESS]
 
 Each file must have the same bytes online, so nothing between the build and the reader adds a script or changes a text.
-The check also wants the headers of the file _headers, the page for a wrong address, and the way from http to https.
+The check also wants the headers of the file _headers and the page for a wrong address.
 """
 
 import http.client
@@ -39,6 +39,12 @@ def rules(text):
     return out
 
 
+def difference(wanted, found):
+    """The first place where the bytes are different, with the text there."""
+    at = next((i for i, (a, b) in enumerate(zip(wanted, found, strict=False)) if a != b), min(len(wanted), len(found)))
+    return f"byte {at} of {len(wanted)} is different, and the text online there is {found[at:at + 200]!r}"
+
+
 def fault(address, path, status, data, wanted):
     for n in range(TRIES):
         if n:
@@ -50,7 +56,7 @@ def fault(address, path, status, data, wanted):
             continue
         missing = [k for k, v in wanted.items() if headers.get(k) != v]
         found = (f"the status is {real} and not {status}" if real != status else
-                 "the bytes are not the bytes of the build" if body != data else
+                 difference(data, body) if body != data else
                  f"the header {missing[0]} is {headers.get(missing[0])}" if missing else None)
         if not found:
             return None
@@ -69,9 +75,6 @@ def main(folder="build", address="https://language3.tamnd.com"):
         work.append((path, status, file.read_bytes(), wanted if status == 200 else {}))
     with ThreadPoolExecutor(8) as pool:
         faults = [x for x in pool.map(lambda w: fault(address, *w), work) if x]
-    status, headers, _ = get(address.replace("https://", "http://"), "/")
-    if address.startswith("https://") and (status not in (301, 308) or headers.get("Location") != f"{address}/"):
-        faults.append(f"http: the status is {status}, and the reader does not come to https")
     print("\n".join(faults) or f"online: {len(work)} files at {address} are the files of the build")
     return 1 if faults or not work else 0
 
