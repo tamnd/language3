@@ -18,7 +18,7 @@ nav_credits = "致谢"
 nav_help = "帮助我们"
 theme_light = "浅色"
 theme_dark = "深色"
-theme = "深色主题"
+theme = "更换页面颜色"
 
 home_about = "用短小的单元、手册和故事学习{names}。免费，不需要账号。"
 try_title = "用{name}说一句"

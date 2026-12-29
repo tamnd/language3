@@ -7,12 +7,9 @@ root.dataset.theme = theme === "dark" ? "dark" : "light";
 
 document.addEventListener("DOMContentLoaded", () => {
   const button = document.querySelector(".theme");
-  const show = () => button.setAttribute("aria-pressed", root.dataset.theme === "dark");
-  show();
   button.hidden = false;
   button.addEventListener("click", () => {
     root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
-    show();
     try { localStorage.setItem("theme", root.dataset.theme); } catch { /* the choice is then only for this page */ }
   });
 });

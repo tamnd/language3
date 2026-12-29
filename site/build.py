@@ -371,7 +371,7 @@ class Site:
 <a class="brand" href="{t['prefix']}/">Language 3.0</a>
 <nav class="pages" aria-label="{e(t['menu'])}"><ul>{nav}</ul></nav>
 <nav class="speak" aria-label="{e(t['i_speak'])}"><ul>{speak}</ul></nav>
-<button type="button" class="theme" aria-label="{e(t['theme'])}" hidden><span class="to-dark">{e(t['theme_dark'])}</span><span class="to-light">{e(t['theme_light'])}</span></button>
+<button type="button" class="theme" title="{e(t['theme'])}" hidden><span class="to-dark">{e(t['theme_dark'])}</span><span class="to-light">{e(t['theme_light'])}</span></button>
 </header>
 <main id="main">
 {body}

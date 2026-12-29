@@ -18,7 +18,7 @@ nav_credits = "Nguồn"
 nav_help = "Giúp chúng tôi"
 theme_light = "Sáng"
 theme_dark = "Tối"
-theme = "Giao diện tối"
+theme = "Đổi màu của trang"
 
 home_about = "Học {names} bằng các bài ngắn, sổ tay và truyện. Miễn phí, không cần tài khoản."
 try_title = "Nói thử bằng {name}"

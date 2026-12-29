@@ -61,7 +61,7 @@ small, .note { font-size: .86rem; color: var(--quiet); }
 .top [aria-current] { color: var(--quiet); }
 .brand { font-weight: 800; font-size: 1.12rem; letter-spacing: -.01em; margin-right: auto; }
 .theme { font: inherit; background: none; border: 0; padding-inline: 0; cursor: pointer; }
-.theme[aria-pressed="true"] .to-dark, .theme:not([aria-pressed="true"]) .to-light { display: none; }
+:root[data-theme="dark"] .to-dark, :root:not([data-theme="dark"]) .to-light { display: none; }
 main { padding-block: clamp(2.5rem, 7vw, 6rem); }
 main > * + * { margin-top: clamp(3.5rem, 7vw, 6.5rem); }
 .home main > .lead, .text main > * + * { margin-top: 1.4rem; }

@@ -18,7 +18,7 @@ nav_credits = "Credits"
 nav_help = "Help us"
 theme_light = "Light"
 theme_dark = "Dark"
-theme = "Dark theme"
+theme = "Change the colours of the page"
 
 home_about = "Learn {names} with small units, a handbook and stories. Free, with no account."
 try_title = "Say it in {name}"
