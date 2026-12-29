@@ -2,7 +2,7 @@
 //        node scripts/pages.mjs --shots FOLDER [PATH ...], for pictures of the pages
 //
 // For each page, with the headers of the file _headers: no message of the browser, no load from another site, nothing
-// wider than a small phone, and no fault of axe in light and in dark. Then the question, with and without a script.
+// wider than a small phone, no fault of axe in light and in dark, and a theme that stays. Then the question, with and without a script.
 import { readFile, readdir, mkdir } from "node:fs/promises";
 import { createServer } from "node:http";
 import { availableParallelism } from "node:os";
@@ -68,14 +68,18 @@ async function look(path) {
   if (wide.length) say(`wider than a phone: ${wide[0]}`);
   // axe runs through the debugger, so the page can keep its strict rules for scripts.
   await page.evaluate(axe);
-  for (const [viewport, colorScheme] of [[PHONE, "light"], [DESKTOP, "dark"]]) {
+  for (const [viewport, theme] of [[PHONE, "light"], [DESKTOP, "dark"]]) {
     await page.setViewportSize(viewport);
-    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    const button = page.locator(".theme");
+    if (theme === "dark") await button.click();
+    if ((await page.locator("html").getAttribute("data-theme")) !== theme) say(`the theme is not ${theme}`);
     const radio = page.locator(".choice:not([data-right]) input").first();
     if (await radio.count()) await radio.check(); // so that axe sees a result too
     const { violations } = await page.evaluate(() => window.axe.run({ runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] }));
-    for (const v of violations) say(`axe, ${colorScheme}: ${v.help}: ${v.nodes[0].html.slice(0, 120)}`);
+    for (const v of violations) say(`axe, ${theme}: ${v.help}: ${v.nodes[0].html.slice(0, 120)}`);
   }
+  await page.reload();
+  if ((await page.locator("html").getAttribute("data-theme")) !== "dark") say("the browser does not keep the dark theme");
   await context.close();
   return true;
 }
@@ -112,9 +116,10 @@ async function answer(path, javaScriptEnabled) {
 
 async function shoot(path) {
   for (const [name, viewport] of [["phone", { width: 390, height: 844 }], ["desktop", DESKTOP]]) {
-    for (const colorScheme of ["light", "dark"]) {
-      const { context, page } = await open({ viewport, colorScheme }, path);
-      await page.screenshot({ path: join(shots, `${path.replaceAll("/", "_")}-${name}-${colorScheme}.png`), fullPage: true });
+    for (const theme of ["light", "dark"]) {
+      const { context, page } = await open({ viewport }, path);
+      if (theme === "dark") await page.locator(".theme").click();
+      await page.screenshot({ path: join(shots, `${path.replaceAll("/", "_")}-${name}-${theme}.png`), fullPage: true });
       await context.close();
     }
   }

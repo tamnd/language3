@@ -6,7 +6,7 @@ Language 3.0 is a free and open way to learn a language. It has a path of small 
 
 ## State
 
-The site is not online yet. This repository builds its first pages. No course is open, because no native reader has read a unit yet. The pages say so.
+The site is online at [language3.tamnd.com](https://language3.tamnd.com). No course is open, because no native reader has read a unit yet. The pages say so.
 
 ## The repositories
 
@@ -31,7 +31,17 @@ scripts/ci.sh           # builds the site and runs all checks
 node scripts/pages.mjs --shots /tmp/shots / /vi/learn/ja/   # pictures for a phone and a desktop, light and dark
 ```
 
-The result is static files: HTML, one style sheet, one small script and two fonts. The pages work without the script. The file `_headers` lets a page load only files of this site, and it blocks scripts and styles that stand in a page. Nothing here puts the site online.
+The result is static files: HTML, one style sheet, two small scripts and one font. The pages work without the scripts, but then the button for the dark theme is not there. The file `_headers` lets a page load only files of this site, and it blocks scripts and styles that stand in a page.
+
+## The design
+
+The page is white, and the names of the languages are the design. There are no boxes, no lines, no round corners and no pictures. A button changes the page to dark, and the browser keeps this choice. The colours are at the start of [site/static/style.css](site/static/style.css).
+
+The font is [Commissioner](https://github.com/kosbarts/Commissioner). It has the letters of Vietnamese, Esperanto, Latin and Sindarin. Its axis `FLAR` gives the large words their wide ends. The file in this repository has the axes `wght` from 400 to 800 and `FLAR`, and only the Latin letters and the signs of sounds. Chinese and Japanese text uses the fonts of the device.
+
+## Put the site online
+
+The job `deploy` of [ci.yml](.github/workflows/ci.yml) runs after each merge to `main`. It takes the files that passed the checks and puts them on Cloudflare as static files. The settings are in [deploy/wrangler.toml](deploy/wrangler.toml). The keys are in the GitHub environment `production`, and only the branch `main` can use them. Then `scripts/online.py` compares each file online with the build, and it checks the headers, the page for a wrong address and the way from http to https.
 
 ## Where the data comes from
 
@@ -39,14 +49,14 @@ The site has no course text of its own. The file [pins.toml](pins.toml) names on
 
 ## Add a language
 
-- **A language to learn:** add its folder to language3-courses and change the pin. The site then has a page for it in each language of the interface, with no change here. The page shows a question when the language has a unit. If you want a colour of its own for the sign, add a line to [site/signs.toml](site/signs.toml).
+- **A language to learn:** add its folder to language3-courses and change the pin. The site then has a page for it in each language of the interface, with no change here. The page shows a question when the language has a unit.
 - **A language of the interface:** copy `site/text/en.toml` to a new file and translate it. The build stops when a line is missing. The course data must have texts for these learners too.
 
 ## The checks
 
 - `scripts/links.py`: each internal link and anchor, the site map, and at most 100 KB for a page without its fonts.
 - `html-validate`: the HTML of each page.
-- `scripts/pages.mjs`: each page in Chrome with the headers of `_headers`. It looks for messages of the browser, loads from other sites, parts that are wider than a small phone, and faults that axe finds in light and in dark. It also answers a question with and without a script.
+- `scripts/pages.mjs`: each page in Chrome with the headers of `_headers`. It looks for messages of the browser, loads from other sites, parts that are wider than a small phone, faults that axe finds in light and in dark, and a theme that does not stay. It also answers a question with and without a script.
 
 ## Help
 

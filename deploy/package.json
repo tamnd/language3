@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "The tool that puts the folder build on Cloudflare. Only the deploy job installs it.",
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}
