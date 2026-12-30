@@ -468,7 +468,7 @@ class Site:
             group = drawn.setdefault((p["title"].split(": ")[0], p["author"], p["source"], p["licence"], p["licence_url"]), ({}, {}))
             group[0][p["title"].split(": ")[-1]] = None
             group[1].update(dict.fromkeys(p["changes"].split("; ")))
-        drawn = "".join(f'<li><b>{e(title)}</b>: {e(", ".join(names))}. <a href="{e(source)}">{e(author)}</a>, <a href="{e(address)}">{e(licence)}</a>.'
+        drawn = "".join(f'<li><b>{e(title)}</b>: {e(", ".join(names))}. {f'<a href="{e(source)}">{e(author)}</a>' if source.startswith("https:") else e(author)}, <a href="{e(address)}">{e(licence)}</a>.'
                         f' {e(t["credits_changes"])} <span lang="en">{e("; ".join(changes))}</span>.</li>'
                         for (title, author, source, licence, address), (names, changes) in drawn.items())
         drawn = f"<h2>{e(t['credits_pictures'])}</h2><ul>{drawn}</ul>" if drawn else ""
