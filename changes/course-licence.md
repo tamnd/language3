@@ -1,0 +1,2 @@
+- Changed: The course data is under CC BY-SA 4.0. The site says this at the end of each page, and the page with the credits names the licence of each course.
+- Changed: The site uses the commit of language3-courses that has this licence. In Japanese, a learner can also write a long vowel in Latin letters with two letters.

@@ -64,4 +64,4 @@ You can help without code. A person who grew up with a language can read one uni
 
 ## Licence
 
-The code is under the MIT licence. Course content keeps the licence that is printed beside it. The Neo-Sindarin course is under CC BY-SA 4.0. It is not official, and the Tolkien Estate has not approved it.
+The code is under the MIT licence. The course data is under CC BY-SA 4.0, and it comes from [language3-courses](https://github.com/tamnd/language3-courses/blob/main/LICENSE). For the Neo-Sindarin course this licence covers our own work, and not the words from the works of J.R.R. Tolkien. This course is not official, and the Tolkien Estate has not approved it.
