@@ -163,6 +163,7 @@ footer p { max-width: none; margin: 0 0 .3rem; }
   .books img { width: 4.6rem; }
   .books td:first-child { width: 6.4rem; }
 }
+.download .all { margin-top: 1.6rem; }
 
 /* Pages with text */
 
