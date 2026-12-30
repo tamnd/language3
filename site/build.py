@@ -157,7 +157,7 @@ class Books:
                         size = int(answer.headers["Content-Length"])
                     here.write_text(str(size))
                 files[kind] = (address + file, size)
-            pair = re.fullmatch(r"(\w+)-from-(\w+?)(?:-([a-c][12]))?", name)
+            pair = re.fullmatch(r"(\w+)-from-(\w+?)(?:-([a-cf][1-4]))?", name)
             target, learner, level = pair.groups() if pair else (None, name.rsplit("-", 1)[-1], None)
             title, cover = self.read(CACHE / f"handbook-{tag}" / f"{name}.epub") if "epub" in files else (name, None)
             self.all.append({
@@ -249,6 +249,11 @@ class Site:
                 "units": {u: f.data for u, f in part["units"].items()},
             }
         self.names = {t["code"]: courses.languages[t["code"]]["texts"]["course"].data["names"] for t in self.texts}
+        self.new = tomllib.loads((SITE / "new.toml").read_text(encoding="utf-8"))
+        found = {b["target"] for b in books.all} - self.languages.keys() - {None}
+        self.only_books = [x for x in self.new if x in found] + sorted(found - self.new.keys())
+        for x in sorted(found - self.new.keys()):
+            print(f"site: warning: there is a book for {x}, but site/new.toml has no name for it", file=sys.stderr)
         self.lesson_folder, self.lessons = lessons, {}
         if lessons:
             for x in json.loads((lessons / "index.json").read_text(encoding="utf-8")):
@@ -264,12 +269,18 @@ class Site:
 
     # Facts about a language
 
+    def info(self, target):
+        """The record of a language. A language with a book and no course data has only its names, from new.toml."""
+        if target in self.languages:
+            return self.languages[target]["info"]
+        return {"code": target, "script": "", "direction": "ltr", "name": {"own": self.new.get(target, {}).get("own", target)}}
+
     def name(self, t, target, sentence=False):
-        name = self.names[t["code"]].get(target) or self.languages[target]["info"]["name"]["own"]
+        name = self.names[t["code"]].get(target) or self.new.get(target, {}).get(t["code"]) or self.own(target)
         return name[0].lower() + name[1:] if sentence and t["lower_names"] else name
 
     def own(self, target):
-        return self.languages[target]["info"]["name"]["own"]
+        return self.info(target)["name"]["own"]
 
     def fill(self, t, key, target, **more):
         name = self.name(t, target, sentence=True)
@@ -277,11 +288,11 @@ class Site:
 
     def lang(self, target):
         """The value of `lang` for a text in this language. Two scripts of one language need two different fonts."""
-        info = self.languages[target]["info"]
+        info = self.info(target)
         return f"{info['code']}-{info['script']}" if info["script"] in ("Hans", "Hant") else info["code"]
 
     def span(self, target, text, tag="span", more=""):
-        direction = ' dir="rtl"' if self.languages[target]["info"]["direction"] == "rtl" else ""
+        direction = ' dir="rtl"' if self.info(target)["direction"] == "rtl" else ""
         return f'<{tag} lang="{self.lang(target)}"{direction}{more}>{text}</{tag}>'
 
     def licence(self, target):
@@ -419,7 +430,7 @@ class Site:
         code, groups = t["code"], []
         head = "".join(f'<th scope="col">{x}</th>' for x in (e(t["books_cover"]), e(t["books_learner"]), "PDF", "EPUB"))
         learners = {x["code"]: x for x in self.texts}
-        for target in (*self.order(t), None):
+        for target in (*self.order(t), *self.only_books, None):
             books = sorted(self.books.of(target), key=lambda b: (b["learner"] != code, b["learner"], b["level"]))
             if not books:
                 continue

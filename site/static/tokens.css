@@ -22,6 +22,7 @@
 
   /* The languages, as on the covers of the books. */
   --vi: #0a6c63; --en: #1455c0; --zh: #c3272b; --ja: #2f3e8f; --eo: #23802a; --la: #7a2250; --sjn: #4c6272;
+  --ko: #9a4a1c; --es: #8a6a00;
 
   /* The steps of a unit, for a number, a small sign or a word. Each one has 4.5 to 1 on the page. */
   --listen: #1769d2; --words: #9a5b00; --build: #6b3fb5; --speak: #ce3518; --read: #12855a; --write: #c42169; --culture: #b04a00; --task: #0f7c78;
@@ -48,5 +49,6 @@
   --bad: #ff9a90;
   --orange: #ff7a33;
   --vi: #5fc2b6; --en: #8ab0ff; --zh: #ff8f8a; --ja: #a9b4ff; --eo: #7bcb82; --la: #e39bc4; --sjn: #a9bfcc;
+  --ko: #e8a27a; --es: #dcbf55;
   --listen: #7db4ff; --words: #ffc94d; --build: #c0a5f2; --speak: #ff9781; --read: #6cc99f; --write: #f59ac0; --culture: #f0a36b; --task: #69c4bf;
 }
