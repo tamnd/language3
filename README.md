@@ -6,7 +6,7 @@ Language 3.0 is a free and open way to learn a language. It has a path of small 
 
 ## State
 
-The site is online at [language3.tamnd.com](https://language3.tamnd.com). It has the online lessons, the way of the units for each language, and the books as PDF and EPUB. All courses are drafts, because no native reader has read a unit yet. The pages say so.
+The site is online at [language3.tamnd.com](https://language3.tamnd.com). It has the way of the units for each language, the books as PDF and EPUB, and the online lessons when [language3-app](https://github.com/tamnd/language3-app) has a release with them. All courses are drafts, because no native reader has read a unit yet. The pages say so.
 
 ## The repositories
 
