@@ -123,7 +123,7 @@ class Site:
         return f'<{tag} lang="{self.lang(target)}"{direction}{more}>{text}</{tag}>'
 
     def licence(self, target):
-        """The name of the licence that a course has for itself, and the address of its text. Most courses have none yet."""
+        """The name of the licence that a course has for itself, and the address of its text. The file there can have limits."""
         name = self.languages[target]["info"].get("licence")
         return name and (LICENCES[name], f"{GITHUB}language3-courses/blob/{self.pins['courses']['commit']}/languages/{target}/LICENSE")
 
