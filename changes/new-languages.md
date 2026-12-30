@@ -1,0 +1,1 @@
+- Fixed: The page Handbook lists the Korean book. It left out a book when its language had no course data yet.

@@ -1,0 +1,50 @@
+# The languages that have a book, but no course data in language3-courses yet. The page Handbook takes their names from here.
+# When a language gets its course data, the build takes the names from there. Then remove the language here.
+
+[ko]
+own = "한국어"
+en = "Korean"
+vi = "Tiếng Hàn"
+zh = "韩语"
+
+[es]
+own = "Español"
+en = "Spanish"
+vi = "Tiếng Tây Ban Nha"
+zh = "西班牙语"
+
+[pt]
+own = "Português"
+en = "Portuguese"
+vi = "Tiếng Bồ Đào Nha"
+zh = "葡萄牙语"
+
+[it]
+own = "Italiano"
+en = "Italian"
+vi = "Tiếng Ý"
+zh = "意大利语"
+
+[fr]
+own = "Français"
+en = "French"
+vi = "Tiếng Pháp"
+zh = "法语"
+
+[de]
+own = "Deutsch"
+en = "German"
+vi = "Tiếng Đức"
+zh = "德语"
+
+[hi]
+own = "हिन्दी"
+en = "Hindi"
+vi = "Tiếng Hindi"
+zh = "印地语"
+
+[km]
+own = "ភាសាខ្មែរ"
+en = "Khmer"
+vi = "Tiếng Khmer"
+zh = "高棉语"
