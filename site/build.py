@@ -1,53 +1,86 @@
 #!/usr/bin/env python3
-"""Build the site into the folder `build`. usage: python3 site/build.py [--courses FOLDER] [--out FOLDER]
+"""Build the site into the folder `build`. usage: python3 site/build.py [--courses FOLDER] [--lessons FOLDER] [--out FOLDER]
 
-The script takes the course data and the program lhb in the versions of pins.toml. It starts itself again with uv, so
-that Python 3.14 and lhb are there. With --courses it reads a folder on this computer, for a trial.
+The course data and the program lhb come in the versions of pins.toml. The books come from the newest release of
+language3-handbook, and the online lessons from the newest release of language3-app. The script starts itself again
+with uv, so that Python 3.14 and its packages are there. With --courses or --lessons it reads a folder on this computer.
 """
 
 import argparse
 import hashlib
 import html
+import io
+import json
 import os
 import pathlib
+import posixpath
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tomllib
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+from xml.etree import ElementTree
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
+CACHE = ROOT / ".cache"
 ADDRESS = "https://language3.tamnd.com"
 GITHUB = "https://github.com/tamnd/"
+PACKAGES = ("pillow==13.0.0", "fonttools==4.63.0", "brotli==1.2.0")
 OPEN = ("read", "heard", "tried")
+LEVELS = ("a1", "a2", "b1", "b2", "c1", "c2")
 WARN_FILES = 15_000
 LICENCES = {"CC-BY-SA-4.0": "CC BY-SA 4.0"}
 # The word data that must be credited with a name and a licence. The key is the start of `evidence`.
 SOURCES = {"Eldamo": ("https://pfstrack.github.io/eldamo/", "Paul Strack, CC BY 4.0")}
+FONTS = (("Source Sans 3", "https://github.com/adobe-fonts/source-sans", "source-sans-OFL.txt"),
+         ("Baloo 2", "https://github.com/EkType/Baloo2", "baloo-OFL.txt"),
+         ("Playpen Sans", "https://github.com/TypeTogether/Playpen-Sans", "playpen-OFL.txt"),
+         ("Noto Sans SC", "https://github.com/notofonts/noto-cjk", "title-zh-OFL.txt"),
+         ("M PLUS Rounded 1c", "https://github.com/coz-m/MPLUS_FONTS", "title-ja-OFL.txt"))
+# The fonts for the signs of Chinese and Japanese titles. The site gets only the signs that it shows.
+GOOGLE = "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/"
+SIGNS = {
+    "title-zh.woff2": ("notosanssc/NotoSansSC[wght].ttf", "a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da"),
+    "title-ja.woff2": ("mplusrounded1c/MPLUSRounded1c-ExtraBold.ttf", "990f04475a93ef0c7a3fadbaa3307d449172c75ca7c0f9bd754c614b93190e15"),
+}
 
 
 def main():
     args = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     args.add_argument("--courses", type=pathlib.Path)
+    args.add_argument("--lessons", type=pathlib.Path)
     args.add_argument("--out", type=pathlib.Path, default=ROOT / "build")
     args = args.parse_args()
     pins = tomllib.loads((ROOT / "pins.toml").read_text(encoding="utf-8"))
     if os.environ.get("LANGUAGE3_SITE") != "1":
         lhb = f"lhb @ {pins['lhb']['wheel']}#sha256={pins['lhb']['sha256']}"
-        command = ["uv", "run", "-q", "--no-project", "--python", "3.14", "--with", lhb, "python", *sys.argv]
+        packages = [x for p in (lhb, *PACKAGES) for x in ("--with", p)]
+        command = ["uv", "run", "-q", "--no-project", "--python", "3.14", *packages, "python", *sys.argv]
         os.execvpe("uv", command, {**os.environ, "LANGUAGE3_SITE": "1"})
     folder = args.courses or fetch(**pins["courses"])
-    site = Site(folder, pins, args.out.resolve())
+    releases = {"handbook": newest("language3-handbook"), "app": newest("language3-app")}
+    lessons = args.lessons or fetch_lessons(releases["app"])
+    site = Site(folder, pins, args.out.resolve(), releases, Books(releases["handbook"]), lessons)
     site.write()
-    print(f"site: {len(site.pages)} pages, {site.count} files in {site.out}")
+    print(f"site: {len(site.pages)} pages, {site.count} files in {site.out}, {len(site.lessons)} lessons, "
+          f"books {releases['handbook']}")
+    if not site.lessons:
+        print(f"site: warning: the app {releases['app']} has no lessons.tar.gz, so no unit has a link", file=sys.stderr)
     if site.count > WARN_FILES:
         print(f"site: warning: the free plan holds 20,000 files, and there are {site.count} now", file=sys.stderr)
 
 
+# What the build takes from other places
+
 def fetch(repository, commit):
     """The files of one commit. Git compares the content with the commit."""
-    folder = ROOT / ".cache" / f"courses-{commit}"
+    folder = CACHE / f"courses-{commit}"
     if not (folder / "languages").is_dir():
         shutil.rmtree(folder, ignore_errors=True)
         folder.mkdir(parents=True)
@@ -61,28 +94,146 @@ def fetch(repository, commit):
     return folder
 
 
+def ask(address, method="GET"):
+    request = urllib.request.Request(address, method=method, headers={"User-Agent": "curl/8"})
+    return urllib.request.urlopen(request, timeout=120)
+
+
+def newest(repository):
+    """The tag of the newest release. GitHub sends the address `latest` on to it."""
+    with ask(f"{GITHUB}{repository}/releases/latest", "HEAD") as answer:
+        return urllib.parse.unquote(answer.url.rsplit("/", 1)[1])
+
+
+def cached(name, address, sha256=None):
+    """A file from another place. It must have the SHA-256, when there is one."""
+    file = CACHE / name
+    if not file.is_file():
+        with ask(address) as answer:
+            data = answer.read()
+        file.parent.mkdir(parents=True, exist_ok=True)
+        part = file.with_name(file.name + ".part")
+        part.write_bytes(data)
+        part.replace(file)
+    if sha256 and hashlib.sha256(file.read_bytes()).hexdigest() != sha256:
+        file.unlink()
+        raise SystemExit(f"{address} does not have the sha256 {sha256}")
+    return file
+
+
+def fetch_lessons(tag):
+    """The folder with the online lessons of a release of the app, or None when the release has no lessons."""
+    try:
+        file = cached(f"app-{tag}/lessons.tar.gz", f"{GITHUB}language3-app/releases/download/{tag}/lessons.tar.gz")
+    except urllib.error.HTTPError as problem:
+        if problem.code == 404:
+            return None
+        raise
+    folder = file.parent / "files"
+    shutil.rmtree(folder, ignore_errors=True)
+    with tarfile.open(file) as archive:
+        archive.extractall(folder, filter="data")
+    return folder / "lessons"
+
+
+class Books:
+    """The books of one release. The record books.json of the release says which books there are."""
+
+    def __init__(self, tag):
+        self.tag, self.all = tag, []
+        address = f"{GITHUB}language3-handbook/releases/download/{tag}/"
+        data = json.loads(cached(f"handbook-{tag}/books.json", address + "books.json").read_text(encoding="utf-8"))
+        for name, record in data.get("books", data).items():
+            files = {}
+            for file, sha256 in record["files"].items():
+                kind = file.rsplit(".", 1)[-1]
+                here = CACHE / f"handbook-{tag}" / f"{file}.size"  # the size of a PDF without the PDF
+                if kind == "epub":
+                    size = cached(f"handbook-{tag}/{file}", address + file, sha256).stat().st_size
+                elif here.is_file():
+                    size = int(here.read_text())
+                else:
+                    with ask(address + file, "HEAD") as answer:
+                        size = int(answer.headers["Content-Length"])
+                    here.write_text(str(size))
+                files[kind] = (address + file, size)
+            pair = re.fullmatch(r"(\w+)-from-(\w+?)(?:-([a-c][12]))?", name)
+            target, learner, level = pair.groups() if pair else (None, name.rsplit("-", 1)[-1], None)
+            title, cover = self.read(CACHE / f"handbook-{tag}" / f"{name}.epub") if "epub" in files else (name, None)
+            self.all.append({
+                "name": name, "title": title, "cover": cover, "files": files, "date": record["date"],
+                "target": record.get("target", target), "learner": record.get("learner", learner),
+                "level": (record.get("level") or level or "a1").lower(), "read": record.get("state") in OPEN,
+            })
+
+    def read(self, file):
+        """The title of an EPUB and the bytes of its cover."""
+        with zipfile.ZipFile(file) as book:
+            package = ElementTree.fromstring(book.read("META-INF/container.xml")).find(".//{*}rootfile").get("full-path")
+            tree = ElementTree.fromstring(book.read(package))
+            title = tree.find(".//{*}title").text
+            for item in tree.iterfind(".//{*}manifest/{*}item"):
+                if "cover-image" in item.get("properties", "").split():
+                    return title, book.read(posixpath.join(posixpath.dirname(package), urllib.parse.unquote(item.get("href"))))
+        return title, None
+
+    def of(self, target, learner=None):
+        found = [b for b in self.all if b["target"] == target and learner in (None, b["learner"])]
+        return sorted(found, key=lambda b: b["level"])
+
+
+def picture(data, width=480):
+    """A small WebP of a picture, with its size in the page."""
+    from PIL import Image
+
+    image, out = Image.open(io.BytesIO(data)).convert("RGB"), io.BytesIO()
+    image.thumbnail((width, width * 3))
+    image.save(out, "WEBP", quality=80, method=6)
+    return out.getvalue(), image.size
+
+
+def signs(name, letters):
+    """The font for the Chinese or the Japanese titles, with only these signs."""
+    from fontTools import subset
+    from fontTools.ttLib import TTFont
+    from fontTools.varLib import instancer
+
+    path, sha256 = SIGNS[name]
+    font = TTFont(cached(f"fonts/{path.split('/')[1]}", GOOGLE + urllib.parse.quote(path), sha256), recalcTimestamp=False)
+    options = subset.Options(layout_features=["kern", "locl"], name_IDs=[0, 1, 2, 13, 14], notdef_outline=True)
+    cut = subset.Subsetter(options)
+    cut.populate(text="".join(sorted(letters)))
+    cut.subset(font)
+    if "fvar" in font:
+        middle = io.BytesIO()
+        instancer.instantiateVariableFont(font, {"wght": 800}).save(middle)
+        font = TTFont(middle, recalcTimestamp=False)
+    font.flavor, out = "woff2", io.BytesIO()
+    font.save(out)
+    return out.getvalue()
+
+
 # Small parts of HTML
 
 def e(text):
     return html.escape(str(text), quote=True)
 
 
-def code(text):
-    """A shared text. The words between two backticks are examples."""
-    return re.sub(r"`([^`]+)`", r"<b>\1</b>", e(text))
+def size(number):
+    return f"{number / 1e6:.1f} MB"
 
 
-def number(text):
-    """A number from 0 to 2^32 that is always the same for a text. It mixes the choices of a question."""
-    return int(hashlib.sha256(text.encode()).hexdigest()[:8], 16)
+def upper(text):
+    return text[:1].upper() + text[1:]
 
 
 class Site:
-    def __init__(self, folder, pins, out):
+    def __init__(self, folder, pins, out, releases, books, lessons):
         from lhb.data import Courses
-        from lhb.join import join
+        import yaml
 
-        self.pins, self.out, self.pages, self.count = pins, out, {}, 0
+        self.pins, self.out, self.releases, self.books = pins, out, releases, books
+        self.pages, self.count = {}, 0
         courses = Courses(folder)
         texts = [tomllib.loads(p.read_text(encoding="utf-8")) for p in (SITE / "text").glob("*.toml")]
         self.texts = sorted(texts, key=lambda t: t["order"])
@@ -97,10 +248,19 @@ class Site:
                 "plan": part["files"]["plan"].data["units"],
                 "units": {u: f.data for u, f in part["units"].items()},
             }
-        self.sources = courses.sources()
-        self.courses = {(t, t2["code"]): join(courses, f"{t}-from-{t2['code']}")
-                        for t in self.languages for t2 in self.texts if t != t2["code"] and t2["code"] in self.sources}
         self.names = {t["code"]: courses.languages[t["code"]]["texts"]["course"].data["names"] for t in self.texts}
+        self.lesson_folder, self.lessons = lessons, {}
+        if lessons:
+            for x in json.loads((lessons / "index.json").read_text(encoding="utf-8")):
+                path = f"/learn/{x['target']}/{x['level'].lower()}/{x['unit']}/"
+                if not (lessons / path.lstrip("/") / "index.html").is_file():
+                    raise SystemExit(f"lessons/index.json names {path}, and this page is not there")
+                self.lessons[x["target"], x["learner"], x["level"].lower(), int(x["unit"])] = {**x, "path": path}
+        self.pictures = {}  # the drawings of the people, with their records, for each language that has some
+        for file in sorted((SITE / "pictures").rglob("*.yaml")):
+            record = yaml.safe_load(file.read_text(encoding="utf-8"))
+            kind = file.name.split("-")[0]
+            self.pictures.setdefault(file.parent.name, {}).setdefault(kind, []).append({**record, "file": file.with_suffix(".svg")})
 
     # Facts about a language
 
@@ -108,9 +268,12 @@ class Site:
         name = self.names[t["code"]].get(target) or self.languages[target]["info"]["name"]["own"]
         return name[0].lower() + name[1:] if sentence and t["lower_names"] else name
 
+    def own(self, target):
+        return self.languages[target]["info"]["name"]["own"]
+
     def fill(self, t, key, target, **more):
         name = self.name(t, target, sentence=True)
-        return t[key].format(name=name, Name=name[0].upper() + name[1:], **more)
+        return t[key].format(name=name, Name=upper(name), **more)
 
     def lang(self, target):
         """The value of `lang` for a text in this language. Two scripts of one language need two different fonts."""
@@ -118,8 +281,7 @@ class Site:
         return f"{info['code']}-{info['script']}" if info["script"] in ("Hans", "Hant") else info["code"]
 
     def span(self, target, text, tag="span", more=""):
-        info = self.languages[target]["info"]
-        direction = ' dir="rtl"' if info["direction"] == "rtl" else ""
+        direction = ' dir="rtl"' if self.languages[target]["info"]["direction"] == "rtl" else ""
         return f'<{tag} lang="{self.lang(target)}"{direction}{more}>{text}</{tag}>'
 
     def licence(self, target):
@@ -127,189 +289,157 @@ class Site:
         name = self.languages[target]["info"].get("licence")
         return name and (LICENCES[name], f"{GITHUB}language3-courses/blob/{self.pins['courses']['commit']}/languages/{target}/LICENSE")
 
-    def open_units(self, target):
-        return [u for u in self.languages[target]["units"].values() if u["state"] in OPEN]
+    def is_open(self, target):
+        """True when a reader or a teacher has read a unit."""
+        return any(u["state"] in OPEN for u in self.languages[target]["units"].values())
 
-    # One question from the data. It works with no script: a radio button shows the text behind it.
+    def order(self, t):
+        """The languages for the readers of a page. Their own language is the last one."""
+        rest = [x for x in self.languages if x not in t["first"] and x != t["code"]]
+        return [x for x in (*t["first"], *rest, t["code"]) if x in self.languages]
 
-    def exercises(self, t, target):
-        course = self.courses.get((target, t["code"]))
-        out = []
-        for unit in course["units"] if course else ():
-            by_id = {s["id"]: s for s in unit["sentences"]}
-            known = [s for s in by_id.values() if s["meaning"] and 2 <= len(s["words"]) <= 9]
-            for q in unit["questions"]:
-                right = by_id.get(q["of"])
-                if right not in known:
-                    continue
-                mine = set(right["words"])
-                others = [s for s in known if s is not right and s["meaning"] != right["meaning"]]
-                others.sort(key=lambda s: (-len(mine & set(s["words"])) / len(mine | set(s["words"])), number(s["id"])))
-                lines = sorted([right, *others[:2]], key=lambda s: number(q["id"] + s["id"]))
-                if len(lines) == 3:
-                    out.append((course, right, lines))
-        return out[:3]
+    def units(self, target, learner):
+        """The lessons that exist for these learners: {level: {number: lesson}}."""
+        out = {}
+        for (x, y, level, unit), lesson in sorted(self.lessons.items()):
+            if (x, y) == (target, learner):
+                out.setdefault(level, {})[unit] = lesson
+        return out
 
-    def reading(self, course):
-        """The reading that the first units show over the text."""
-        rules = course["rules"].get("readings", {})
-        return next((r for r, d in rules.items() if d.get("show_until")), next(iter(rules), None))
+    def first(self, target, learner):
+        return next((lesson for level in self.units(target, learner).values() for lesson in level.values()), None)
 
-    def sentence(self, course, s):
-        """The text with its reading over each word."""
-        reading, at, out = self.reading(course), 0, []
-        above = s.get("readings", {}).get(reading, [""] * len(s["words"]))
-        for word, sound in zip(s["words"], above, strict=True):
-            start = s["text"].lower().index(word.lower(), at)
-            shown = s["text"][start:start + len(word)]
-            out.append(e(s["text"][at:start]))
-            out.append(f"<ruby>{e(shown)}<rt>{e(sound)}</rt></ruby>" if sound and sound != word else e(shown))
-            at = start + len(word)
-        return "".join([*out, e(s["text"][at:])])
+    def link(self, t, lesson):
+        return f"{lesson['path']}?from={t['code']}"
 
-    def gloss(self, target, s):
-        rows = "".join(f"<span>{self.span(target, e(w), 'b')}<small>{e(g or w)}</small></span>"
-                       for w, g in zip(s["words"], s["gloss"], strict=True))
-        return f'<span class="gloss">{rows}</span>'
+    def drawing(self, target, kind, i):
+        found = self.pictures.get(target, {}).get(kind, [])
+        return found[i] if i < len(found) else None
 
-    def exercise(self, t, target):
-        found = self.exercises(t, target)
-        if not found:
+    def draw(self, t, target, kind, i, alt=True):
+        p = self.drawing(target, kind, i)
+        if not p:
             return ""
-        expert = self.languages[target]["info"].get("read_by") == "expert"
-        parts = []
-        for i, (course, right, lines) in enumerate(found):
-            menu = dict(zip(right["words"], right["gloss"], strict=True))
-            menu = "".join(f"<div><dt>{self.span(target, e(w))}</dt><dd>{e(g)}</dd></div>" for w, g in menu.items() if g)
-            choices = []
-            for j, s in enumerate(lines):
-                here = f"q{i}-{j}"
-                result = (f"<b>{e(t['try_right'])}</b> {self.gloss(target, s)}" if s is right else
-                          f"<b>{e(t['try_wrong'])}</b> {e(s['meaning'])}")
-                choices.append(
-                    f'<div class="choice"{" data-right" if s is right else ""}><input type="radio" name="q{i}" id="{here}">'
-                    f'<label for="{here}">{self.span(target, self.sentence(course, s))}</label>'
-                    f'<p class="result">{result}</p></div>')
-            parts.append(f"""\
-<div class="question"{' hidden' if i else ''}>
-<fieldset>
-<legend><span class="ask">{e(t['try_ask'])}</span> <q>{e(right['meaning'])}</q></legend>
-{"".join(choices)}
-</fieldset>
-<div class="menu"><p>{e(t['try_words'])}</p><dl>{menu}</dl></div>
-<details><summary>{e(t['try_answer'])}</summary><p>{self.span(target, self.sentence(course, right))}</p></details>
-<p class="live" role="status"></p>
-<button type="button" class="next" hidden>{e(t['try_next'])}</button>
-</div>""")
-        note = t["try_note_expert"] if expert else t["try_note"]
-        return f"""\
-<section class="try" aria-labelledby="try">
-<h2 id="try">{e(self.fill(t, 'try_title', target))}</h2>
-<div>{"".join(parts)}</div>
-{'' if self.open_units(target) else f'<p class="note">{e(note)}</p>'}
-</section>"""
+        x, y, width, height = re.search(r'viewBox="([^"]+)"', p["file"].read_text(encoding="utf-8"))[1].split()
+        text = e(p["alt"].get(t["code"], "")) if alt else ""
+        address = self.assets[f"{target}/{p['file'].name}"]
+        return f'<img class="{kind}" src="{address}" alt="{text}" width="{float(width):.0f}" height="{float(height):.0f}">'
 
     # The pages
 
     def home(self, t):
-        code_, rows = t["code"], []
-        order = [*t["first"], *(x for x in self.languages if x not in t["first"] and x != code_), code_]  # the own is last
-        for target in (x for x in order if x in self.languages):
-            d = self.languages[target]
-            opened = len(self.open_units(target))
-            state = (f"{opened} {t['course_open']}" if opened else t["sample_ready"] if d["units"] else t["sample_none"])
+        code, rows = t["code"], []
+        faces = any(self.drawing(x, "face", 0) for x in self.languages)
+        for target in self.order(t):
+            page, lesson = f"{t['prefix']}/learn/{target}/", self.first(target, code)
+            hello = self.span(target, e(lesson["title"]), more=' class="hand"') if lesson else ""
+            every = f'<a class="all" href="{page}">{e(t["all_units"])}<span class="hear"> {e(self.name(t, target))}</span></a>' if lesson else ""
+            small = "" if self.name(t, target) == self.own(target) else f"{e(self.name(t, target))} "
+            under = f"<small>{small}{hello}</small>" if small or hello else ""
+            face = f'<div class="drawing">{self.draw(t, target, "face", 0, False)}</div>' if faces else ""
             rows.append(
-                f'<li><a href="{t["prefix"]}/learn/{target}/">{self.span(target, e(d["info"]["name"]["own"]), "strong")} '
-                f'<span><b>{e(self.name(t, target))}</b> {e(state)}</span></a></li>')
-        names = [self.name(t, x, sentence=True) for x in order if x in self.languages and x != code_]
+                f'<li class="of-{target}">{face}'
+                f'<a class="go" href="{self.link(t, lesson) if lesson else page}">{self.span(target, e(self.own(target)), more=' class="name"')}'
+                f'{under}</a>{every}</li>')
+        names = [self.name(t, x, sentence=True) for x in self.order(t) if x != code]
         names = t["list"][1].join([t["list"][0].join(names[:-1]), names[-1]])
-        first = next((x for x in order if x != code_ and self.exercises(t, x)), None)
-        how = "".join(f"<li><h3>{e(a)}</h3><p>{e(b)}</p></li>" for a, b in t["how"])
-        any_open = any(self.open_units(x) for x in self.languages)
-        about = t["home_about"].format(names=names)
-        self.page(t, "/", f"{t['title']}: {t['tagline']}", about, f"""\
-<h1>{e(t['tagline'])}</h1>
-<p class="lead">{e(about)}</p>
-<section id="languages" aria-labelledby="pick">
-<h2 id="pick">{e(t['pick_title'])}</h2>
-{'' if any_open else f"<p>{e(t['pick_none'])}</p>"}
-<ul class="names">{"".join(rows)}</ul>
-</section>
-{self.exercise(t, first) if first else ""}
-<section aria-labelledby="how"><h2 id="how">{e(t['how_title'])}</h2><ol class="how">{how}</ol></section>
-{self.help(t)}""", "home")
+        self.page(t, "/", f"{t['title']}: {t['tagline']}", t["home_about"].format(names=names), f"""\
+<h1>{e(t['pick_title'])}</h1>
+<ul class="names{'' if faces else ' plain'}">{"".join(rows)}</ul>""", "home")
 
-    def help(self, t):
-        return f"""\
-<section id="help" class="help" aria-labelledby="help-title">
-<h2 id="help-title">{e(t['help_title'])}</h2>
-<p>{e(t['help_text'])}</p>
-<p><a href="{GITHUB}language3-courses/labels/no-code">{e(t['help_link'])}</a></p>
-<p><small>{code(t['help_no_code'])}</small></p>
-</section>"""
+    def draft(self, t, target):
+        if self.is_open(target):
+            return ""
+        expert = "_expert" if self.languages[target]["info"].get("read_by") == "expert" else ""
+        return f'<p class="draft"><b>{e(t["draft"])}{t["stop"]}</b>{t["space"]}{e(t["draft_text" + expert])}</p>'
 
-    def state(self, t, target):
-        d = self.languages[target]
-        expert = "_expert" if d["info"].get("read_by") == "expert" else ""
-        opened, waiting = len(self.open_units(target)), len(d["units"]) - len(self.open_units(target))
-        lines = [self.fill(t, "state_open", target, open=opened) if opened else t["state_closed"],
-                 self.fill(t, "state_planned", target, planned=len(d["plan"]))]
-        if waiting:
-            lines.append(self.fill(t, "state_written" + expert, target, written=waiting))
-        elif not opened:
-            lines.append(t["state_none"])
-        if not any(u["state"] in ("heard", "tried") for u in d["units"].values()):
-            lines.append(t["state_heard"])
-        first, *rest = lines
-        return f"<p><b>{e(first)}</b></p><p>{e(t['space'].join(rest))}</p>"
+    def files(self, book):
+        return [f'<a class="file" href="{address}">{kind.upper()}<small> {size(number)}</small></a>'
+                for kind, (address, number) in sorted(book["files"].items(), reverse=True)]
+
+    def cover(self, book, alt="", lazy=False):
+        if not book["cover"]:
+            return ""
+        name, width, height = self.covers[book["name"]]
+        return f'<img src="{name}" alt="{e(alt)}" width="{width}" height="{height}"{" loading=\"lazy\"" if lazy else ""}>'
+
+    def way(self, t, target, level, lessons):
+        """The units of one level as a line down the page. A unit without a lesson has no link."""
+        plan = {int(u["id"].rsplit("u", 1)[1]): u for u in self.languages[target]["plan"] if u["id"].startswith(level)}
+        rows, waiting = [], [n for n in sorted(plan) if n not in lessons]
+        for n, x in sorted(lessons.items()):
+            under = " ".join(filter(None, (e(x.get("subtitle") or ""), f'<span class="quiet">{e(t["minutes"].format(n=x["minutes"]))}</span>' if x.get("minutes") else "")))
+            rows.append(f'<li class="ready" data-unit="{target}/{level}/{n}"><b class="number">{n}</b><div>'
+                        f'<a class="title" href="{self.link(t, x)}">{self.span(target, e(x["title"]))}</a>'
+                        f'<p>{under} <span class="done-word" hidden>{e(t["done"])}</span></p></div></li>')
+        if waiting and t["code"] == "en":  # the plan has its texts in English only
+            rows += [f'<li class="later"><b class="number">{n}</b><p>{e(upper(plan[n]["can_do"]))}'
+                     f'{f""" <span class="wait">{e(t["later"])}</span>""" if n == waiting[0] else ""}</p></li>' for n in waiting]
+        elif waiting:
+            numbers = "".join(f"<b>{n}</b> " for n in waiting[1:])
+            rows.append(f'<li class="later"><b class="number">{waiting[0]}</b><p>{numbers}<span class="wait">{e(t["later"])}</span></p></li>')
+        return f'<section class="way" aria-labelledby="{level}"><h2 id="{level}">{level.upper()}</h2><ol class="path">{"".join(rows)}</ol></section>'
 
     def language(self, t, target):
-        d, course = self.languages[target], self.courses.get((target, t["code"]))
-        own, name = d["info"]["name"]["own"], self.name(t, target)
-        parts = [f"""\
-<section class="state" aria-labelledby="state"><h2 id="state">{e(t['state_title'])}</h2>{self.state(t, target)}
-<p><b>{e(t['readers_wanted'])}</b>{t['space']}{e(self.fill(t, 'readers_text', target))}{t['space']}<a href="{GITHUB}language3-courses/labels/lang%2F{target}">{e(t['help_link'])}</a></p>
-</section>"""]
-        if course:
-            if course["about"]:
-                parts.insert(0, f'<section aria-labelledby="about"><h2 id="about">{e(t["about_title"])}</h2><p>{e(course["about"])}</p></section>')
-            parts.append(self.exercise(t, target))
-            unread = "" if course["state"] in OPEN else f'<p class="note">{e(t["notes_unread"])}</p>'
-            points = [p for p in course["grammar"] if p["title"] and p["text"] and p.get("yours")]
-            if points:
-                rows = "".join(
-                    f"<li><h3>{code(p['title'])}</h3><div><p><i>{e(self.fill(t, 'different_new', target))}</i>{code(p['text'])}</p>"
-                    f"<p><i>{e(t['different_yours'])}</i>{code(p['yours'])}</p></div></li>" for p in points)
-                parts.append(f'<section aria-labelledby="different"><h2 id="different">{e(t["different_title"])}</h2>{unread}'
-                             f'<ol class="points">{rows}</ol></section>')
-            sounds = sorted((x for x in course["sounds"] if x["text"]), key=lambda x: not x["hard"])
-            if sounds:
-                rows = "".join(
-                    f"<li><p>{code(x['text'])}{' <mark>' + e(t['sounds_hard']) + '</mark>' if x['hard'] else ''}</p><ul>"
-                    + "".join("<li>" + " ".join(self.span(target, e(w), "b") for w in group) + "</li>" for group in x["examples"])
-                    + "</ul></li>" for x in sounds)
-                parts.append(f'<section aria-labelledby="sounds"><h2 id="sounds">{e(t["sounds_title"])}</h2>'
-                             f'<p>{e(t["sounds_text"])}</p>{unread}<ul class="sounds">{rows}</ul></section>')
+        code, own, name = t["code"], self.own(target), self.name(t, target)
+        pairs = {b["learner"] for b in self.books.of(target)} | {y for x, y, _, _ in self.lessons if x == target}
+        title = upper(self.fill(t, "page_title", target)) if code != target else name
+        units = self.units(target, code)
+        others = [o for o in self.texts if o is not t and o["code"] in pairs and (code == target or self.units(target, o["code"]))]
+        links = "".join(f'<li><a lang="{o["lang"]}" hreflang="{o["lang"]}" href="{o["prefix"]}/learn/{target}/">{e(o["own"])}</a></li>' for o in others)
+        links = f'<ul class="row">{links}</ul>'
+        cast = "".join(self.draw(t, target, "body", i) for i in range(3))
+        cast = f'<div class="cast">{cast}</div>' if cast else ""
+        if code == target:
+            body = f'<header class="start"><div><h1>{self.span(target, e(own))}</h1><p class="about">{e(t["speak_first"])}</p>{links}</div>{cast}</header>'
         else:
-            links = "".join(f'<li><a lang="{o["lang"]}" hreflang="{o["lang"]}" href="{o["prefix"]}/learn/{target}/">{e(o["own"])}</a></li>'
-                            for o in self.texts if (target, o["code"]) in self.courses)
-            parts.append(f'<section aria-labelledby="same"><h2 id="same">{e(t["same_title"])}</h2>'
-                         f'<p>{e(self.fill(t, "same_text", target))}</p><ul class="row">{links}</ul></section>')
-        title = self.fill(t, "page_title", target) if course else name
-        title = title[0].upper() + title[1:]
-        about = f"{title}. {t['state_open'].format(open=len(self.open_units(target))) if self.open_units(target) else t['state_closed']}"
-        under = "" if own == name and course is None else f'<p>{e(title if course else name)}</p>'
-        self.page(t, f"/learn/{target}/", f"{title} | {t['title']}", about, f"""\
-<header class="big"><h1>{self.span(target, e(own))}</h1>{under}</header>
-{"".join(parts)}""", "language", self.licence(target) and self.fill(t, "footer_licence_own", target, licence=self.licence(target)[0]))
+            first = self.first(target, code)
+            button = f'<a class="button" data-continue="{e(t["continue"])}" href="{self.link(t, first)}">{e(t["start"])}</a>' if first else ""
+            ready = f'<p>{e(t["ready_in"])}</p>{links}' if others and not first else ""
+            names = {u["id"].split("-")[0] for u in self.languages[target]["plan"]} | units.keys()
+            rest = " ".join(x.upper() for x in LEVELS if x not in names)
+            rest = f'<p class="levels">{rest} <span class="wait">{e(t["later"])}</span></p>' if rest else ""
+            books = "".join(
+                f'<aside class="book" aria-labelledby="book-{b["level"]}">{self.cover(b)}<h2 id="book-{b["level"]}">{e(t["nav_handbook"])} {b["level"].upper()}</h2>'
+                f'<ul>{"".join(f"<li>{f}</li>" for f in self.files(b))}</ul><p><a href="{t["prefix"]}/handbook/">{e(t["books_all"])}</a></p></aside>'
+                for b in self.books.of(target, code))
+            ways = "".join(self.way(t, target, x, units.get(x, {})) for x in LEVELS if x in names)
+            body = f"""\
+<header class="start"><div><h1>{self.span(target, e(own))}</h1><p class="about">{e(title)}</p>{button}{self.draft(t, target)}{ready}</div>
+{cast}</header>
+<div class="two">
+<div class="books-of">{books}</div>
+<div class="ways">{ways}{rest}
+<p class="help">{e(self.fill(t, 'help_text', target))} <a href="{GITHUB}language3-courses/labels/lang%2F{target}">{e(t['help_link'])}</a></p></div>
+</div>"""
+        self.page(t, f"/learn/{target}/", f"{title} | {t['title']}", f"{title}. {t['tagline']}.", f'<div class="of-{target}">{body}</div>',
+                  "language", self.licence(target) and self.fill(t, "footer_licence_own", target, licence=self.licence(target)[0]))
 
     def handbook(self, t):
+        code, groups = t["code"], []
+        head = "".join(f'<th scope="col">{x}</th>' for x in (e(t["books_cover"]), e(t["books_learner"]), "PDF", "EPUB"))
+        learners = {x["code"]: x for x in self.texts}
+        for target in (*self.order(t), None):
+            books = sorted(self.books.of(target), key=lambda b: (b["learner"] != code, b["learner"], b["level"]))
+            if not books:
+                continue
+            title = (self.span(target, e(self.own(target)), more=' class="name"') + ("" if self.name(t, target) == self.own(target) else f' <span class="quiet">{e(self.name(t, target))}</span>')
+                     if target else f'<span class="name">{e(t["books_general"])}</span>')
+            rows = []
+            for b in books:
+                o = learners.get(b["learner"])
+                who = f'<span lang="{o["lang"]}">{e(o["own"])}</span>' if o else e(b["learner"])
+                what = f' <b>{b["level"].upper()}</b>' if target else f'<br><span lang="{o["lang"]}">{e(b["title"])}</span>' if o else ""
+                files = "".join(f"<td>{f}</td>" for f in self.files(b))
+                rows.append(f'<tr><td>{self.cover(b, lazy=True)}</td><td>{who}{what}<time datetime="{e(b["date"])}">{e(b["date"])}</time></td>{files}</tr>')
+            groups.append(f'<tbody class="of-{target or 'all'}"><tr><th scope="rowgroup" colspan="4">{title}</th></tr>{"".join(rows)}</tbody>')
+        draft = "" if any(b["read"] for b in self.books.all) else f'<p class="draft"><b>{e(t["draft"])}{t["stop"]}</b>{t["space"]}{e(t["handbook_draft"])}</p>'
         self.page(t, "/handbook/", f"{t['handbook_title']} | {t['title']}", t["handbook_text"], f"""\
 <h1>{e(t['handbook_title'])}</h1>
-<p class="lead">{e(t['handbook_text'])}</p>
-<p class="state">{e(t['handbook_state'])}</p>
-<p><a href="{GITHUB}language3-handbook/releases/latest">{e(t['handbook_get'])}</a></p>
-<p>{e(t['handbook_where'])}{t['space']}<a href="{GITHUB}language3-handbook">{e(t['handbook_more'])}</a></p>""")
+<p>{e(t['handbook_text'])}</p>
+{draft}
+<table class="books"><thead><tr>{head}</tr></thead>{"".join(groups)}</table>
+<p class="all"><a href="{GITHUB}language3-handbook/releases">{e(t['releases'])}</a></p>""", "download")
 
     def credits(self, t):
         readers, books = {}, {}
@@ -323,6 +453,7 @@ class Site:
         people = (f"<p>{e(t['credits_readers'])}</p><ul>" + "".join(
             f"<li>{e(r)}: {e(', '.join(self.name(t, x) for x in dict.fromkeys(where)))}</li>" for r, where in readers.items())
             + "</ul>") if readers else f"<p>{e(t['credits_nobody'])}</p>"
+
         def book(b):
             return f'<a href="{SOURCES[b][0]}">{e(b)}</a> ({e(SOURCES[b][1])})' if b in SOURCES else e(b)
 
@@ -332,24 +463,37 @@ class Site:
         own = "".join(f'<li>{e(self.name(t, x))}: <a href="{self.licence(x)[1]}">{e(self.licence(x)[0])}</a></li>'
                       for x in self.languages if self.licence(x))
         own = f"<p>{e(t['credits_licence_own'])}</p><ul>{own}</ul>" if own else ""
+        drawn = {}  # the pictures of one author under one licence, with all that was changed in them
+        for p in (p for kinds in self.pictures.values() for x in kinds.values() for p in x):
+            group = drawn.setdefault((p["title"].split(": ")[0], p["author"], p["source"], p["licence"], p["licence_url"]), ({}, {}))
+            group[0][p["title"].split(": ")[-1]] = None
+            group[1].update(dict.fromkeys(p["changes"].split("; ")))
+        drawn = "".join(f'<li><b>{e(title)}</b>: {e(", ".join(names))}. <a href="{e(source)}">{e(author)}</a>, <a href="{e(address)}">{e(licence)}</a>.'
+                        f' {e(t["credits_changes"])} <span lang="en">{e("; ".join(changes))}</span>.</li>'
+                        for (title, author, source, licence, address), (names, changes) in drawn.items())
+        drawn = f"<h2>{e(t['credits_pictures'])}</h2><ul>{drawn}</ul>" if drawn else ""
+        fonts = "".join(f'<li><a href="{address}">{name}</a> (<a href="{self.assets[file]}">OFL</a>)</li>' for name, address, file in FONTS)
         commit = self.pins["courses"]["commit"]
         version = self.pins["lhb"]["wheel"].split("/")[-2]
-        self.page(t, "/credits/", f"{t['credits_title']} | {t['title']}", t["credits_fonts"], f"""\
+        made = [(t["credits_courses"], f"courses/tree/{commit}", commit[:12]),
+                (t["credits_lhb"], f"agent/releases/tag/{version}", version),
+                (t["credits_books"], f"handbook/releases/tag/{self.releases['handbook']}", self.releases["handbook"])]
+        if self.lessons:
+            made.append((t["credits_app"], f"app/releases/tag/{self.releases['app']}", self.releases["app"]))
+        made = "".join(f'<li>{e(a)} <a href="{GITHUB}language3-{b}"><code>{e(c)}</code></a></li>' for a, b, c in made)
+        self.page(t, "/credits/", f"{t['credits_title']} | {t['title']}", t["credits_licence_text"], f"""\
 <h1>{e(t['credits_title'])}</h1>
 <h2>{e(t['credits_people'])}</h2>{people}
 <h2>{e(t['credits_sources'])}</h2><p>{e(t['credits_sources_text'])}</p>{sources}
-<h2>{e(t['credits_made'])}</h2>
-<ul>
-<li>{e(t['credits_courses'])} <a href="{GITHUB}language3-courses/tree/{commit}"><code>{commit[:12]}</code></a></li>
-<li>{e(t['credits_lhb'])} <a href="{GITHUB}language3-agent/releases/tag/{version}"><code>{version}</code></a></li>
-</ul>
-<p>{e(t['credits_fonts'])} <a href="{self.assets['commissioner-OFL.txt']}">{e(t['credits_fonts_licence'])}</a></p>
+<h2>{e(t['credits_made'])}</h2><ul>{made}</ul>
+{drawn}
+<h2>{e(t['credits_fonts'])}</h2><p>{e(t['credits_fonts_text'])}</p><ul>{fonts}</ul>
 <h2>{e(t['credits_licence'])}</h2><p>{e(t['credits_licence_text'])}</p>{own}""")
 
     def missing(self, t):
         self.page(t, "/404.html", f"{t['missing_title']} | {t['title']}", t["missing_text"], f"""\
 <h1>{e(t['missing_title'])}</h1>
-<p class="lead">{e(t['missing_text'])}</p>
+<p>{e(t['missing_text'])}</p>
 <p><a href="{t['prefix']}/">{e(t['missing_link'])}</a></p>""")
 
     def page(self, t, path, title, about, body, kind="text", licence=None):
@@ -363,10 +507,11 @@ class Site:
         links += f'<link rel="canonical" href="{ADDRESS}{t["prefix"]}{path}">'
         if not real:
             links = '<meta name="robots" content="noindex">'
-        nav = "".join(f'<li><a href="{t["prefix"]}{p}"{' aria-current="page"' if p == path else ""}>{e(t[k])}</a></li>'
-                      for p, k in (("/#languages", "nav_languages"), ("/handbook/", "nav_handbook"),
-                                   ("/credits/", "nav_credits"), ("/#help", "nav_help")))
-        script = f'<script type="module" src="{self.assets["try.js"]}"></script>\n' if 'class="question"' in body else ""
+        def item(p, key):
+            return f'<li><a href="{t["prefix"]}{p}"{' aria-current="page"' if p == path else ""}>{e(t[key])}</a></li>'
+
+        nav = item("/handbook/", "nav_handbook")
+        script = f'<script type="module" src="{self.assets["path.js"]}"></script>\n' if 'class="ready"' in body else ""
         self.pages[t["prefix"] + path] = f"""\
 <!DOCTYPE html>
 <html lang="{t['lang']}">
@@ -376,8 +521,8 @@ class Site:
 <title>{e(title)}</title>
 <meta name="description" content="{e(about)}">
 <link rel="icon" href="{self.assets['icon.svg']}" type="image/svg+xml">
-<link rel="preload" href="{self.assets['commissioner.woff2']}" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{self.assets['style.css']}">
+<link rel="preload" href="{self.assets['baloo.woff2']}" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{STYLE}">
 <script src="{self.assets['theme.js']}"></script>
 {links}
 {script}</head>
@@ -386,31 +531,64 @@ class Site:
 <header class="top">
 <a class="brand" href="{t['prefix']}/">Language 3.0</a>
 <nav class="pages" aria-label="{e(t['menu'])}"><ul>{nav}</ul></nav>
-<nav class="speak" aria-label="{e(t['i_speak'])}"><ul>{speak}</ul></nav>
+<nav class="speak" aria-label="{e(t['i_speak'])}"><span>{e(t['i_speak'])}</span><ul>{speak}</ul></nav>
 <button type="button" class="theme" title="{e(t['theme'])}" hidden><span class="to-dark">{e(t['theme_dark'])}</span><span class="to-light">{e(t['theme_light'])}</span></button>
 </header>
 <main id="main">
 {body}
 </main>
-<footer><p>{e(licence or t['footer_licence'])}</p><p>{e(t['footer_privacy'])}{t['space']}<a href="{GITHUB}language3">{e(t['footer_source'])}</a></p></footer>
+<footer>
+<ul>{item("/credits/", "nav_credits")}<li><a href="{GITHUB}language3-courses/labels/no-code">{e(t['help'])}</a></li><li><a href="{GITHUB}language3">{e(t['footer_source'])}</a></li></ul>
+<p>{e(licence or t['footer_licence'])}</p><p>{e(t['footer_privacy'])}</p>
+</footer>
 </body>
 </html>
 """
 
     # The files
 
+    def asset(self, key, name, data):
+        """A file with a part of its hash in the name, so that a browser can keep it for ever."""
+        stem, dot, end = name.rpartition(".")
+        self.assets[key] = f"/static/{stem}.{hashlib.sha256(data).hexdigest()[:10]}.{end}"
+        self.put(self.assets[key], data)
+        return self.assets[key]
+
     def static(self):
-        """Copy the files of site/static. The name has a part of the hash, so a browser can keep the file for ever."""
-        self.assets = {}
-        files = sorted((p for p in (SITE / "static").rglob("*") if p.is_file()), key=lambda p: p.suffix == ".css")
-        for p in files:
-            data = p.read_bytes()
-            if p.suffix == ".css":
-                data = re.sub(r"url\(([\w.-]+)\)", lambda m: f"url({self.assets[m[1]]})", data.decode())
-                data = data.encode()
-            name = f"/static/{p.stem}.{hashlib.sha256(data).hexdigest()[:10]}{p.suffix}"
-            self.assets[p.name] = name
-            self.put(name, data)
+        self.assets, self.covers = {}, {}
+        for p in sorted(p for p in (SITE / "static").rglob("*") if p.is_file() and p.suffix != ".css"):
+            self.asset(p.name, p.name, p.read_bytes())
+        licence = cached("fonts/notosanssc-OFL.txt", GOOGLE + "notosanssc/OFL.txt").read_text(encoding="utf-8")
+        self.asset("title-zh-OFL.txt", "title-zh-OFL.txt", licence.encode())
+        owner = "Copyright 2016 The Rounded M+ Project Authors."  # the folder of this font has no file with the licence
+        self.asset("title-ja-OFL.txt", "title-ja-OFL.txt", (owner + "\n" + licence.split("\n", 1)[1]).encode())
+        for language, kinds in self.pictures.items():
+            for p in (p for x in kinds.values() for p in x):
+                self.asset(f"{language}/{p['file'].name}", f"{language}-{p['file'].name}", p["file"].read_bytes())
+        for b in self.books.all:
+            if b["cover"]:
+                data, (width, height) = picture(b["cover"])
+                self.covers[b["name"]] = (self.asset(f"cover/{b['name']}", f"{b['name']}.webp", data), width, height)
+
+    def style(self):
+        """The style comes after the pages, because its fonts have only the signs that stand in the titles of the pages."""
+        letters = {"title-zh.woff2": set(), "title-ja.woff2": set()}
+        for text in self.pages.values():
+            for m in re.finditer(r'<(h[1-3])\b.*?</\1>|<(\w+)[^>]*class="(?:name|title|hand)"[^>]*>.*?</\2>', text, re.S):
+                letters["title-ja.woff2" if 'lang="ja"' in m[0] else "title-zh.woff2"] |= set(re.sub(r"<[^>]*>", "", m[0]))
+        for name, found in letters.items():
+            self.asset(name, name, signs(name, {x for x in found if ord(x) >= 0x2E80}))
+        css = "".join((SITE / "static" / x).read_text(encoding="utf-8") for x in ("tokens.css", "style.css"))
+        return self.asset("style.css", "style.css", re.sub(r"url\(([\w.-]+)\)", lambda m: f"url({self.assets[m[1]]})", css).encode())
+
+    def learn(self):
+        """Copy the lessons of the player. They must not take the place of a page of the site."""
+        for file in sorted(p for p in self.lesson_folder.rglob("*") if p.is_file()):
+            path = "/" + file.relative_to(self.lesson_folder).as_posix()
+            path = "/lessons/index.json" if path == "/index.json" else path
+            if (self.out / path.lstrip("/")).exists() or path in ("/_headers", "/sitemap.xml", "/robots.txt", "/releases.json"):
+                raise SystemExit(f"the lessons have the file {path}, and the site has it too")
+            self.put(path, file.read_bytes())
 
     def put(self, path, data):
         file = self.out / path.lstrip("/")
@@ -429,24 +607,31 @@ class Site:
             self.missing(t)
             for target in self.languages:
                 self.language(t, target)
+        style = self.style()
         for path, text in self.pages.items():
-            self.put(path + ("index.html" if path.endswith("/") else ""), text)
+            self.put(path + ("index.html" if path.endswith("/") else ""), text.replace(STYLE, style))
+        if self.lessons:
+            self.learn()
         entries = "".join(
             f"<url><loc>{ADDRESS}{o['prefix']}{path}</loc>"
             + "".join(f'<xhtml:link rel="alternate" hreflang="{a["lang"]}" href="{ADDRESS}{a["prefix"]}{path}"/>' for a in self.texts)
             + "</url>\n" for path in self.pages if path.endswith("/") and not path.startswith(tuple(o["prefix"] + "/" for o in self.texts if o["prefix"]))
             for o in self.texts)
+        entries += "".join(f"<url><loc>{ADDRESS}{path}</loc></url>\n" for path in sorted({x["path"] for x in self.lessons.values()}))
         self.put("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
                                 f'xmlns:xhtml="http://www.w3.org/1999/xhtml">\n{entries}</urlset>\n')
         self.put("robots.txt", f"User-agent: *\nAllow: /\nSitemap: {ADDRESS}/sitemap.xml\n")
+        self.put("releases.json", json.dumps(self.releases) + "\n")
         self.put("_headers", HEADERS)
 
+
+STYLE = "/static/style.css"  # the pages have this name until the style is there
 
 # The browser loads only files of this site. It runs no script and no style that stands in a page.
 # With `no-transform`, Cloudflare does not add its script that counts visitors to a page.
 HEADERS = """\
 /*
-  Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   Strict-Transport-Security: max-age=31536000
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer

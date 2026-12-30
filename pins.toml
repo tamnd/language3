@@ -1,4 +1,5 @@
-# The exact versions of everything that the site takes from other repositories. The build uses nothing else.
+# The exact versions of the course data and of the program that reads it. The books and the lessons are not here: the build
+# takes them from the newest releases of language3-handbook and language3-app, so that a new book comes to the site alone.
 
 # The course data. The commit is the hash of the content, so Git refuses other files.
 [courses]
