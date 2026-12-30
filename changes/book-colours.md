@@ -1,0 +1,1 @@
+- Added: Portuguese, Italian, French, German, Hindi and Khmer have their own colour in the list of the books.

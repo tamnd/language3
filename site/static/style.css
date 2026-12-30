@@ -14,7 +14,8 @@ h1, h2, h3, .name, .title, .path .title [lang], h1 [lang], .number, .brand { fon
 
 .of-vi { --own: var(--vi); } .of-en { --own: var(--en); } .of-zh { --own: var(--zh); } .of-ja { --own: var(--ja); }
 .of-eo { --own: var(--eo); } .of-la { --own: var(--la); } .of-sjn { --own: var(--sjn); }
-.of-ko { --own: var(--ko); } .of-es { --own: var(--es); }
+.of-ko { --own: var(--ko); } .of-es { --own: var(--es); } .of-pt { --own: var(--pt); } .of-it { --own: var(--it); }
+.of-fr { --own: var(--fr); } .of-de { --own: var(--de); } .of-hi { --own: var(--hi); } .of-km { --own: var(--km); }
 
 *, ::before, ::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
