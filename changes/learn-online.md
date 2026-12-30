@@ -1,0 +1,8 @@
+- Added: The site links the online lessons. One click on a language on the first page starts its first lesson.
+- Added: The page of a language shows its units as a way down the page. A unit that is not ready has the word "later". The browser remembers the units that you did.
+- Added: The page Handbook lists all books with cover, level, date and size, and with links to the PDF and the EPUB.
+- Added: A new release of the books or of the lessons comes to the site without a hand.
+- Added: Line drawings of the people in the courses, with their credits.
+- Changed: The site has a new design with the fonts of the new books: Source Sans 3, Baloo 2 and Playpen Sans. The page stays white, and colour stands only in small places.
+- Removed: The question on the first page and on the pages of the languages. The lessons take its place.
+- Removed: The texts about sounds and grammar on the page of a language. The books have them.
