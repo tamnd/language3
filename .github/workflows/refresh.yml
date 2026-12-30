@@ -1,0 +1,35 @@
+name: Refresh
+
+# A new release of the books or of the lessons must come to the site without a hand. Each hour, this workflow compares
+# the site with the newest releases. When the site is old, it starts ci.yml, which checks the new site and puts it online.
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write # to start ci.yml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare the site with the newest releases
+        id: fresh
+        run: python3 scripts/fresh.py
+      - name: Build the site again
+        if: steps.fresh.outputs.old == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci.yml --ref main
