@@ -2,8 +2,8 @@
 """Copy the line drawings of the people from the books to the site. usage: uv run --with pyyaml scripts/pictures.py FOLDER
 
 FOLDER has one folder for each language, with `face-NAME.svg` and `body-NAME.svg`, and a record `.yaml` beside each one.
-The list says who stands in front: the first person is on the first page, with the face. A language that is not in the list shows its
-people in the order of their names. A drawing that does not exist is no fault, so run this again when new ones come.
+The list says who stands in front: the first person is on the first page, with the face. A language that is not in the list shows the
+first three of its people in the order of their names. A drawing that does not exist is no fault, so run this again when new ones come.
 """
 
 import pathlib
@@ -22,6 +22,13 @@ PEOPLE = {
     "eo": ("ana", "petro", "mei"),
     "la": ("albus", "tacita", "felix"),
     "sjn": ("idris", "nora", "owen"),
+    "ko": ("nana", "noah", "mai"),
+    "es": ("ha", "fermin", "abril"),
+    "pt": ("hai", "bia", "raimundo"),
+    "it": ("wen", "nico", "vito"),
+    "fr": ("vy", "josette", "riri"),
+    "de": ("kowalski", "mai", "jana"),
+    "hi": ("tara", "nana", "naina"),
 }
 KEEP = ("title", "author", "source", "licence", "licence_url", "changes", "alt")
 
@@ -29,7 +36,7 @@ KEEP = ("title", "author", "source", "licence", "licence_url", "changes", "alt")
 def main(root):
     for folder in sorted(p for p in pathlib.Path(root).iterdir() if p.is_dir()):
         found = sorted(p.stem.removeprefix("body-") for p in folder.glob("body-*.svg"))
-        order = [n for n in PEOPLE.get(folder.name, found) if n in found]
+        order = [n for n in PEOPLE.get(folder.name, found[:3]) if n in found]
         if folder.name == "all":  # a drawing for all languages has no place on the site
             continue
         out = OUT / folder.name

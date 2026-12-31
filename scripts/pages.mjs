@@ -46,7 +46,7 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 
 const files = (await readdir(root, { recursive: true })).filter((f) => f.endsWith(".html")).sort();
 const paths = files.map((f) => `/${f}`.replace(/index\.html$/, ""));
-const lesson = (path) => /^\/learn\/\w+\/[a-c][12]\/\d+\/$/.test(path);
+const lesson = (path) => /^\/learn\/\w+\/[a-cf][1-4](-\d)?\/\d+\/$/.test(path);
 const browser = await chromium.launch({ channel: "chrome" });
 const faults = [];
 
