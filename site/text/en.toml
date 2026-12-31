@@ -9,6 +9,7 @@ lower_names = false            # true when the name of a language has a small le
 
 title = "Language 3.0"
 tagline = "A free and open way to learn a language"
+by = "By {author}."
 i_speak = "I speak"
 menu = "Menu"
 skip = "Go to the text"
@@ -25,7 +26,6 @@ stop = "."                     # the end of a sentence
 space = " "                    # what stands between two sentences
 
 pick_title = "What do you want to learn?"
-all_units = "All units"
 page_title = "{name} for English speakers"
 start = "Start"
 continue = "Continue"                # the number of the next unit follows
@@ -35,6 +35,7 @@ done = "done"
 minutes = "{n} min"
 ready_in = "The lessons are ready in:"
 speak_first = "Choose the language that you speak:"
+online_later = "The lessons for the browser come later. The books are ready now."
 
 draft = "Draft"
 draft_text = "No native reader has checked it yet."
@@ -44,12 +45,11 @@ help_text = "Do you speak {name} well? Read one unit for us."
 help_link = "See how"
 
 handbook_title = "Handbook"
-handbook_text = "All books, free to download."
+handbook_text = "Free books to learn a language from zero, one for each level, as PDF and EPUB."
 handbook_draft = "No native reader has checked the books yet."
-books_all = "All books"
-books_general = "For each language"      # the books that are not about one language
-books_cover = "Cover"
-books_learner = "For speakers of"
+books_general = "How to learn a language"
+book_number = "Book {n}"
+updated = "Updated"                 # a date follows
 releases = "All releases"
 
 credits_title = "Credits"

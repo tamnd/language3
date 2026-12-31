@@ -9,6 +9,7 @@ lower_names = true
 
 title = "Language 3.0"
 tagline = "Học ngôn ngữ miễn phí và mở cho mọi người"
+by = "Tác giả: {author}."
 i_speak = "Tôi nói"
 menu = "Trình đơn"
 skip = "Đi thẳng tới nội dung"
@@ -25,7 +26,6 @@ stop = "."                     # the end of a sentence
 space = " "
 
 pick_title = "Bạn muốn học tiếng gì?"
-all_units = "Tất cả bài"
 page_title = "{name} cho người Việt"
 start = "Bắt đầu"
 continue = "Học tiếp"
@@ -35,6 +35,7 @@ done = "đã học"
 minutes = "{n} phút"
 ready_in = "Bài học đã có bằng:"
 speak_first = "Chọn tiếng mà bạn nói:"
+online_later = "Bài học trên trình duyệt sẽ có sau. Sách thì đã có sẵn."
 
 draft = "Bản nháp"
 draft_text = "Chưa có người bản ngữ nào đọc lại."
@@ -44,12 +45,11 @@ help_text = "Bạn giỏi {name}? Hãy đọc lại giúp một bài."
 help_link = "Xem cách làm"
 
 handbook_title = "Sổ tay"
-handbook_text = "Tất cả sách, tải miễn phí."
+handbook_text = "Sách miễn phí để học ngôn ngữ từ con số không, mỗi trình độ một quyển, có PDF và EPUB."
 handbook_draft = "Chưa có người bản ngữ nào đọc lại các sách này."
-books_all = "Tất cả sách"
-books_general = "Cho mọi ngôn ngữ"
-books_cover = "Bìa"
-books_learner = "Cho người nói"
+books_general = "Cách học một ngôn ngữ"
+book_number = "Quyển {n}"
+updated = "Cập nhật"                 # a date follows
 releases = "Tất cả phiên bản"
 
 credits_title = "Nguồn và lời cảm ơn"

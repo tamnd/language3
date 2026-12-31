@@ -1,0 +1,5 @@
+- Added: The first page shows all languages that have a book, each one with a person of its book.
+- Added: The name of the author, Duc-Tam Nguyen, is on the first page, on the page Handbook and at the end of each page.
+- Changed: The page Handbook is a shelf. Each language has its own row of large covers, with the level, the number of the book and the size of the files.
+- Changed: Korean, Spanish, Portuguese, Italian, French, German and Hindi have drawings, colours and fonts of their own.
+- Fixed: The names of the levels `f1` and `b1-1` get the right cover, name and place in the order.

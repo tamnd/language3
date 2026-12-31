@@ -9,6 +9,7 @@ lower_names = false
 
 title = "Language 3.0"
 tagline = "免费、开放的语言学习"
+by = "作者：{author}。"
 i_speak = "我说"
 menu = "菜单"
 skip = "跳到正文"
@@ -25,7 +26,6 @@ stop = "。"                     # the end of a sentence
 space = ""
 
 pick_title = "你想学什么语言？"
-all_units = "全部单元"
 page_title = "给中文使用者的{name}"
 start = "开始"
 continue = "继续"
@@ -35,6 +35,7 @@ done = "已学"
 minutes = "{n} 分钟"
 ready_in = "已有这些语言的课："
 speak_first = "请选择你说的语言："
+online_later = "网页课程以后开放。书现在就可以下载。"
 
 draft = "草稿"
 draft_text = "还没有母语者审读过。"
@@ -44,12 +45,11 @@ help_text = "你的{name}很好吗？请帮我们审读一个单元。"
 help_link = "看看怎么做"
 
 handbook_title = "手册"
-handbook_text = "所有的书，免费下载。"
+handbook_text = "从零开始学语言的免费书，每个级别一本，有 PDF 和 EPUB。"
 handbook_draft = "还没有母语者审读过这些书。"
-books_all = "所有的书"
-books_general = "适合每种语言"
-books_cover = "封面"
-books_learner = "学习者说"
+books_general = "怎样学语言"
+book_number = "第 {n} 册"
+updated = "更新日期"                 # a date follows
 releases = "所有版本"
 
 credits_title = "致谢和来源"

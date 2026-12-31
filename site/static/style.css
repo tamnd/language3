@@ -1,15 +1,19 @@
 /* White paper, large words and line drawings. No boxes, no lines around things, no round corners, no fields of colour. */
 
-/* The titles in Chinese and Japanese. The build puts only the signs of the pages into these two files. */
+/* The titles in Chinese, Japanese, Korean and Hindi. The build puts only the signs of the pages into these files. */
 @font-face { font-family: "Title SC"; src: url(title-zh.woff2) format("woff2"); font-weight: 800; font-display: swap; }
 @font-face { font-family: "Title JP"; src: url(title-ja.woff2) format("woff2"); font-weight: 800; font-display: swap; }
+@font-face { font-family: "Title KR"; src: url(title-ko.woff2) format("woff2"); font-weight: 800; font-display: swap; }
+@font-face { font-family: "Title DV"; src: url(title-hi.woff2) format("woff2"); font-weight: 800; font-display: swap; }
 
 :root { --cjk: var(--han); --big: "Title SC"; }
 :lang(ja) { --cjk: var(--kana); --big: "Title JP"; }
 :lang(zh) { --cjk: var(--han); --big: "Title SC"; }
+:lang(ko) { --cjk: var(--hangul); --big: "Title KR"; }
+:lang(hi) { --cjk: var(--deva); --big: "Title DV"; }
 :lang(zh-Hant) { --cjk: var(--hant); --big: var(--hant); }
 [lang] { font-family: var(--text), var(--cjk), "Helvetica Neue", sans-serif; }
-h1, h2, h3, .name, .title, .path .title [lang], h1 [lang], .number, .brand { font-family: var(--title), var(--big), var(--cjk), sans-serif; font-weight: 800; }
+h1, h2, h3, .name, .title, .levels, .jumps [lang], .path .title [lang], h1 [lang], .number, .brand { font-family: var(--title), var(--big), var(--cjk), sans-serif; font-weight: 800; }
 .hand { font-family: var(--hand), var(--big), var(--cjk), cursive; font-weight: 500; }
 
 .of-vi { --own: var(--vi); } .of-en { --own: var(--en); } .of-zh { --own: var(--zh); } .of-ja { --own: var(--ja); }
@@ -64,29 +68,27 @@ footer p { max-width: none; margin: 0 0 .3rem; }
 :root[data-theme="dark"] .face { background: #f1f1f1; clip-path: circle(50%); }
 :root[data-theme="dark"] .body { filter: drop-shadow(1.5px 0 #f1f1f1) drop-shadow(-1.5px 0 #f1f1f1) drop-shadow(0 -1.5px #f1f1f1); }
 
-/* The first page: the languages */
+.lead { font-size: 1.15rem; margin-top: .5rem; color: var(--quiet); }
 
-.names { display: grid; gap: 1rem 3rem; margin: 1.2rem 0 0 -.4rem; }
-.names li { position: relative; display: grid; grid-template-columns: 5.4rem minmax(0, 1fr); align-items: center; column-gap: 1rem; min-height: 5.6rem; }
-.names.plain li { grid-template-columns: minmax(0, 1fr); margin-left: .4rem; }
-.names.plain .all { grid-column: 1; }
-.names .drawing { width: 5.4rem; height: 5.4rem; }
-.names .go { color: inherit; text-decoration: none; }
-.names .go::after { content: ""; position: absolute; inset: 0; }  /* the whole row is the link */
-.names .go:focus-visible { outline: 0; }
-.names li:has(.go:focus-visible) { outline: 3px solid var(--orange); }
-.names .name { display: block; font-size: clamp(1.95rem, 1.2rem + 3vw, 3.7rem); line-height: 1.12; }
-.names li:hover .name { color: var(--own); }
-.names small { display: flex; flex-wrap: wrap; gap: 0 .7rem; align-items: baseline; font-size: 1rem; color: var(--quiet); }
-.names .hand { color: var(--own); }
-.names .all { position: relative; z-index: 1; grid-column: 2; justify-self: start; padding-block: .25rem; font-size: .95rem; }
-.names .drawing { grid-row: span 2; align-self: start; }
-.names li:not(:has(.all)) .go { grid-row: span 2; }
-@media (min-width: 58rem) {
-  .names { grid-template-columns: 1fr 1fr; margin-top: 2.6rem; row-gap: 1.4rem; }
-  .names li { grid-template-columns: 8.6rem minmax(0, 1fr); align-content: center; min-height: 8.6rem; }
-  .names .drawing { width: 8.6rem; height: 8.6rem; }
+/* The first page: the languages. Each one has a person of its book in front of a disc, as on the cover. */
+
+.names { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem 1.2rem; margin-top: 2.2rem; }
+.names a { display: grid; gap: .5rem; justify-items: start; color: inherit; text-decoration: none; }
+.disc { position: relative; width: 6rem; height: 6rem; background: var(--own); clip-path: circle(50%); }
+.disc .body { position: absolute; left: 50%; bottom: 0; width: 5.4rem; height: 5.4rem; object-fit: contain; object-position: 50% 100%; transform: translateX(-50%); filter: none !important; transition: transform .2s; }
+.names a:hover .body { transform: translateX(-50%) scale(1.08); transform-origin: 50% 100%; }
+.names .name { display: block; font-size: 1.55rem; line-height: 1.15; }
+.names a:hover .name { color: var(--own); }
+.names small { display: block; font-size: .95rem; color: var(--quiet); }
+.author { white-space: nowrap; }
+.names small > * { margin-right: .25rem; }
+.names .levels { color: var(--own); font-size: .95rem; word-spacing: .12em; white-space: nowrap; }
+@media (min-width: 44rem) {
+  .names { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.4rem 2rem; margin-top: 2.8rem; }
+  .names a { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1.1rem; }
+  .names .name { font-size: 1.9rem; }
 }
+@media (prefers-reduced-motion: reduce) { .disc .body, .shelf img { transition: none; } }
 
 /* The page of a language */
 
@@ -107,25 +109,39 @@ footer p { max-width: none; margin: 0 0 .3rem; }
   .cast .body { width: 6.4rem; }
 }
 
-.two { display: grid; gap: 2.6rem 4rem; margin-top: clamp(2rem, 5vw, 4rem); }
-.book { display: grid; grid-template-columns: 6rem minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: 0 1.2rem; align-content: start; align-items: start; }
-.book > img { width: 100%; height: auto; grid-row: span 3; }
-.book h2 { font-size: 1.2rem; }
-.book ul { display: flex; flex-wrap: wrap; gap: 0 1.4rem; }
-.file { display: inline-block; padding-block: .4rem; font-weight: 700; white-space: nowrap; }
-.file small { display: inline-block; margin-left: .35rem; font-size: .88rem; font-weight: 400; color: var(--quiet); }
-.book p { margin: 0; font-size: .92rem; }
-@media (min-width: 58rem) {
-  .two { grid-template-columns: minmax(0, 1fr) 15rem; }
-  .ways { grid-area: 1 / 1; }
-  .book { grid-template-columns: minmax(0, 1fr); gap: .3rem; }
-  .book > img { margin-bottom: .7rem; }
-}
+.part { margin-top: clamp(2.2rem, 5vw, 3.6rem); }
+.part > h2 { margin-bottom: 1.2rem; }
+
+/* The covers of the books side by side */
+
+.shelf { --width: 7.2rem; display: flex; flex-wrap: wrap; gap: 1.8rem 1.4rem; }
+.shelf > li { width: var(--width); }
+.shelf img { display: block; width: 100%; height: auto; transition: transform .2s; }
+.shelf .cover { display: block; margin-bottom: .6rem; }
+.shelf .cover:hover img { transform: translateY(-.35rem); }
+.shelf h3 { font-size: 1.15rem; line-height: 1.2; }
+.shelf h3 b { color: var(--own); }
+.shelf h3 span { font: 400 .92rem var(--text), var(--cjk), sans-serif; color: var(--quiet); }
+.shelf p { margin: 0; font-size: .92rem; line-height: 1.35; color: var(--quiet); }
+.files { display: grid; margin-top: .15rem; }
+.file { justify-self: start; padding-block: .2rem; font-size: .95rem; font-weight: 700; white-space: nowrap; }
+.file small { margin-left: .2rem; font-size: .88em; font-weight: 400; color: var(--quiet); }
+@media (min-width: 44rem) { .shelf { --width: 9.6rem; } }
+
+/* The page Handbook: the shelves stand side by side when there is room */
+
+.jumps { display: flex; flex-wrap: wrap; gap: .1rem 1.3rem; margin: 1.4rem 0 0; }
+.jumps a { display: inline-block; padding-block: .3rem; font-size: 1.15rem; color: var(--own); text-decoration: none; }
+.jumps a:hover { text-decoration: underline; text-decoration-thickness: .1em; }
+.library { display: flex; flex-wrap: wrap; gap: 3.2rem 3.4rem; margin-top: 2.6rem; }
+.library section { scroll-margin-top: 1rem; }
+.library h2 { margin-bottom: .9rem; font-size: 1.9rem; }
+.library h2 .name { color: var(--own); }
+.library h2 small { font: 400 1rem var(--text), var(--cjk), sans-serif; color: var(--quiet); }
+.download .draft { margin-top: 3rem; }
 
 /* The way of the units: one line down the page, with a number for each unit */
 
-.ways > .help { margin-top: 2rem; }
-.book + .book { margin-top: 2.4rem; }
 .way + .way { margin-top: 3rem; }
 .way > h2 { margin-bottom: 1.2rem; }
 .path > li { position: relative; display: grid; grid-template-columns: 2.8rem minmax(0, 1fr); column-gap: 1.2rem; padding-bottom: 1.6rem; }
@@ -147,31 +163,11 @@ footer p { max-width: none; margin: 0 0 .3rem; }
 :lang(zh) .wait, :lang(ja) .wait { font-style: normal; }
 .wait::before { content: "("; } .wait::after { content: ")"; }
 
-/* The table of the books */
-
-.books { border-collapse: collapse; margin-top: 1.2rem; width: 100%; max-width: 50rem; }
-.books caption { text-align: left; }
-.books th, .books td { text-align: left; vertical-align: middle; padding: .4rem .8rem .4rem 0; font-weight: 400; }
-.books th[scope="rowgroup"] { padding-top: 2rem; }
-.books .name { font-size: 1.7rem; line-height: 1.2; color: var(--own); margin-right: .5rem; }
-.books thead th { font-size: .88rem; color: var(--quiet); }
-.books img { display: block; width: 3.2rem; height: auto; }
-.books td:first-child { width: 4.2rem; }
-.books .file { display: block; }
-.books .file small { display: block; margin-left: 0; }
-.books time { display: block; font-size: .88rem; color: var(--quiet); white-space: nowrap; }
-@media (min-width: 46rem) {
-  .books .file small { display: inline-block; margin-left: .35rem; }
-  .books img { width: 4.6rem; }
-  .books td:first-child { width: 6.4rem; }
-}
-.download .all { margin-top: 1.6rem; }
-
 /* Pages with text */
 
 .text main > * + h2 { margin-top: 2.4rem; }
 .text main > h2 { font-size: 1.3rem; margin-bottom: .4rem; }
-.text main > h1, .download h1 { margin-bottom: 1rem; }
+.text main > h1 { margin-bottom: 1rem; }
 .text main ul:not(.row) > li { max-width: 38rem; }
 .text main ul:not(.row) > li + li { margin-top: .3rem; }
 .row { display: flex; flex-wrap: wrap; gap: .4rem 1.6rem; font-size: 1.25rem; }

@@ -30,10 +30,13 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 CACHE = ROOT / ".cache"
 ADDRESS = "https://language3.tamnd.com"
+AUTHOR = "Duc-Tam Nguyen"
 GITHUB = "https://github.com/tamnd/"
 PACKAGES = ("pillow==13.0.0", "fonttools==4.63.0", "brotli==1.2.0")
 OPEN = ("read", "heard", "tried")
-LEVELS = ("a1", "a2", "b1", "b2", "c1", "c2")
+LEVELS = ("f1", "f2", "f3", "f4", "a1", "a2", "b1", "b2", "c1", "c2")
+# The languages in the order of the pages. A language that is not here comes at the end.
+ORDER = ("en", "zh", "ja", "ko", "es", "pt", "it", "fr", "de", "hi", "vi", "km", "eo", "la", "sjn")
 WARN_FILES = 15_000
 LICENCES = {"CC-BY-SA-4.0": "CC BY-SA 4.0"}
 # The word data that must be credited with a name and a licence. The key is the start of `evidence`.
@@ -42,12 +45,15 @@ FONTS = (("Source Sans 3", "https://github.com/adobe-fonts/source-sans", "source
          ("Baloo 2", "https://github.com/EkType/Baloo2", "baloo-OFL.txt"),
          ("Playpen Sans", "https://github.com/TypeTogether/Playpen-Sans", "playpen-OFL.txt"),
          ("Noto Sans SC", "https://github.com/notofonts/noto-cjk", "title-zh-OFL.txt"),
-         ("M PLUS Rounded 1c", "https://github.com/coz-m/MPLUS_FONTS", "title-ja-OFL.txt"))
-# The fonts for the signs of Chinese and Japanese titles. The site gets only the signs that it shows.
+         ("M PLUS Rounded 1c", "https://github.com/coz-m/MPLUS_FONTS", "title-ja-OFL.txt"),
+         ("Noto Sans KR", "https://github.com/notofonts/noto-cjk", "title-zh-OFL.txt"))
+# The fonts for the signs of titles that are not Latin. The site gets only the signs that it shows.
 GOOGLE = "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/"
 SIGNS = {
     "title-zh.woff2": ("notosanssc/NotoSansSC[wght].ttf", "a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da"),
     "title-ja.woff2": ("mplusrounded1c/MPLUSRounded1c-ExtraBold.ttf", "990f04475a93ef0c7a3fadbaa3307d449172c75ca7c0f9bd754c614b93190e15"),
+    "title-ko.woff2": ("notosanskr/NotoSansKR[wght].ttf", "194018e6b2b293a7964f037b25c0249ce1418bc9ab3c971060a03aa57861e252"),
+    "title-hi.woff2": ("baloo2/Baloo2[wght].ttf", "d47a6852548059b1db49a1319d06d499d546c3fa2237cf9eee9c43c8abb025c2"),
 }
 
 
@@ -157,13 +163,14 @@ class Books:
                         size = int(answer.headers["Content-Length"])
                     here.write_text(str(size))
                 files[kind] = (address + file, size)
-            pair = re.fullmatch(r"(\w+)-from-(\w+?)(?:-([a-cf][1-4]))?", name)
+            pair = re.fullmatch(r"(\w+)-from-(\w+?)(?:-([a-cf][1-4](?:-\d)?))?", name)
             target, learner, level = pair.groups() if pair else (None, name.rsplit("-", 1)[-1], None)
             title, cover = self.read(CACHE / f"handbook-{tag}" / f"{name}.epub") if "epub" in files else (name, None)
             self.all.append({
                 "name": name, "title": title, "cover": cover, "files": files, "date": record["date"],
                 "target": record.get("target", target), "learner": record.get("learner", learner),
                 "level": (record.get("level") or level or "a1").lower(), "read": record.get("state") in OPEN,
+                "story": record.get("subtitle", ""),
             })
 
     def read(self, file):
@@ -193,14 +200,14 @@ def picture(data, width=480):
 
 
 def signs(name, letters):
-    """The font for the Chinese or the Japanese titles, with only these signs."""
+    """The font for the titles in one script, with only these signs. The letters of Hindi need the rules of the font."""
     from fontTools import subset
     from fontTools.ttLib import TTFont
     from fontTools.varLib import instancer
 
     path, sha256 = SIGNS[name]
     font = TTFont(cached(f"fonts/{path.split('/')[1]}", GOOGLE + urllib.parse.quote(path), sha256), recalcTimestamp=False)
-    options = subset.Options(layout_features=["kern", "locl"], name_IDs=[0, 1, 2, 13, 14], notdef_outline=True)
+    options = subset.Options(layout_features=["*"] if name == "title-hi.woff2" else ["kern", "locl"], name_IDs=[0, 1, 2, 13, 14], notdef_outline=True)
     cut = subset.Subsetter(options)
     cut.populate(text="".join(sorted(letters)))
     cut.subset(font)
@@ -251,9 +258,10 @@ class Site:
         self.names = {t["code"]: courses.languages[t["code"]]["texts"]["course"].data["names"] for t in self.texts}
         self.new = tomllib.loads((SITE / "new.toml").read_text(encoding="utf-8"))
         found = {b["target"] for b in books.all} - self.languages.keys() - {None}
-        self.only_books = [x for x in self.new if x in found] + sorted(found - self.new.keys())
         for x in sorted(found - self.new.keys()):
             print(f"site: warning: there is a book for {x}, but site/new.toml has no name for it", file=sys.stderr)
+        for x in sorted(found):  # a language with books and no course data yet
+            self.languages[x] = {"info": self.info(x), "plan": [], "units": {}}
         self.lesson_folder, self.lessons = lessons, {}
         if lessons:
             for x in json.loads((lessons / "index.json").read_text(encoding="utf-8")):
@@ -306,7 +314,8 @@ class Site:
 
     def order(self, t):
         """The languages for the readers of a page. Their own language is the last one."""
-        rest = [x for x in self.languages if x not in t["first"] and x != t["code"]]
+        place = {x: i for i, x in enumerate(ORDER)}
+        rest = sorted((x for x in self.languages if x not in t["first"] and x != t["code"]), key=lambda x: (place.get(x, len(place)), x))
         return [x for x in (*t["first"], *rest, t["code"]) if x in self.languages]
 
     def units(self, target, learner):
@@ -322,6 +331,10 @@ class Site:
 
     def link(self, t, lesson):
         return f"{lesson['path']}?from={t['code']}"
+
+    def by(self, t):
+        """The line with the author. A line of text does not break in the name."""
+        return e(t["by"]).replace("{author}", f'<span class="author">{e(AUTHOR)}</span>')
 
     def drawing(self, target, kind, i):
         found = self.pictures.get(target, {}).get(kind, [])
@@ -340,23 +353,21 @@ class Site:
 
     def home(self, t):
         code, rows = t["code"], []
-        faces = any(self.drawing(x, "face", 0) for x in self.languages)
         for target in self.order(t):
-            page, lesson = f"{t['prefix']}/learn/{target}/", self.first(target, code)
-            hello = self.span(target, e(lesson["title"]), more=' class="hand"') if lesson else ""
-            every = f'<a class="all" href="{page}">{e(t["all_units"])}<span class="hear"> {e(self.name(t, target))}</span></a>' if lesson else ""
-            small = "" if self.name(t, target) == self.own(target) else f"{e(self.name(t, target))} "
-            under = f"<small>{small}{hello}</small>" if small or hello else ""
-            face = f'<div class="drawing">{self.draw(t, target, "face", 0, False)}</div>' if faces else ""
+            name, own = self.name(t, target), self.own(target)
+            has = {b["level"][:2] for b in self.books.of(target, code)} | self.units(target, code).keys()
+            levels = " ".join(x.upper() for x in LEVELS if x in has)
+            small = "" if name == own else f"<span>{e(name)}</span> "
+            levels = f'<b class="levels">{levels}</b>' if levels else f'<span class="wait">{e(t["later"])}</span>' if target != code else ""
             rows.append(
-                f'<li class="of-{target}">{face}'
-                f'<a class="go" href="{self.link(t, lesson) if lesson else page}">{self.span(target, e(self.own(target)), more=' class="name"')}'
-                f'{under}</a>{every}</li>')
+                f'<li class="of-{target}"><a href="{t["prefix"]}/learn/{target}/"><div class="disc">{self.draw(t, target, "body", 0, False)}</div>'
+                f'<div>{self.span(target, e(own), more=' class="name"')}<small>{small}{levels}</small></div></a></li>')
         names = [self.name(t, x, sentence=True) for x in self.order(t) if x != code]
         names = t["list"][1].join([t["list"][0].join(names[:-1]), names[-1]])
         self.page(t, "/", f"{t['title']}: {t['tagline']}", t["home_about"].format(names=names), f"""\
 <h1>{e(t['pick_title'])}</h1>
-<ul class="names{'' if faces else ' plain'}">{"".join(rows)}</ul>""", "home")
+<p class="lead">{e(t['tagline'])}{t["stop"]}{t["space"]}{self.by(t)}</p>
+<ul class="names">{"".join(rows)}</ul>""", "home")
 
     def draft(self, t, target):
         if self.is_open(target):
@@ -364,9 +375,25 @@ class Site:
         expert = "_expert" if self.languages[target]["info"].get("read_by") == "expert" else ""
         return f'<p class="draft"><b>{e(t["draft"])}{t["stop"]}</b>{t["space"]}{e(t["draft_text" + expert])}</p>'
 
-    def files(self, book):
-        return [f'<a class="file" href="{address}">{kind.upper()}<small> {size(number)}</small></a>'
+    def files(self, t, book):
+        what = f'{self.name(t, book["target"])} {book["level"].upper()}' if book["target"] else book["title"]
+        return [f'<a class="file" href="{address}"><span class="hear">{e(what)}: </span>{kind.upper()}<small> {size(number)}</small></a> '
                 for kind, (address, number) in sorted(book["files"].items(), reverse=True)]
+
+    def level(self, t, book):
+        """The level of a book, and its number when the level has two books."""
+        level, _, number = book["level"].partition("-")
+        return f"<b>{level.upper()}</b>" + (f" <span>{e(t['book_number'].format(n=number))}</span>" if number else "")
+
+    def shelf(self, t, books, tag="h3"):
+        """The covers of some books side by side. Each cover opens the PDF."""
+        rows = []
+        for b in books:
+            about = f"<{tag}>{self.level(t, b)}</{tag}>" if b["target"] else ""
+            story = f"<p>{e(b['story'])}</p>" if b["story"] else ""
+            cover = f'<a class="cover" href="{b["files"]["pdf"][0]}" tabindex="-1" aria-hidden="true">{self.cover(b, lazy=True)}</a>' if "pdf" in b["files"] else self.cover(b, lazy=True)
+            rows.append(f'<li>{cover}{about}{story}<div class="files">{"".join(self.files(t, b))}</div></li>')
+        return f'<ul class="shelf">{"".join(rows)}</ul>'
 
     def cover(self, book, alt="", lazy=False):
         if not book["cover"]:
@@ -396,7 +423,7 @@ class Site:
         pairs = {b["learner"] for b in self.books.of(target)} | {y for x, y, _, _ in self.lessons if x == target}
         title = upper(self.fill(t, "page_title", target)) if code != target else name
         units = self.units(target, code)
-        others = [o for o in self.texts if o is not t and o["code"] in pairs and (code == target or self.units(target, o["code"]))]
+        others = [o for o in self.texts if o is not t and o["code"] in pairs and o["code"] != target]
         links = "".join(f'<li><a lang="{o["lang"]}" hreflang="{o["lang"]}" href="{o["prefix"]}/learn/{target}/">{e(o["own"])}</a></li>' for o in others)
         links = f'<ul class="row">{links}</ul>'
         cast = "".join(self.draw(t, target, "body", i) for i in range(3))
@@ -404,53 +431,47 @@ class Site:
         if code == target:
             body = f'<header class="start"><div><h1>{self.span(target, e(own))}</h1><p class="about">{e(t["speak_first"])}</p>{links}</div>{cast}</header>'
         else:
-            first = self.first(target, code)
+            first, books = self.first(target, code), self.books.of(target, code)
             button = f'<a class="button" data-continue="{e(t["continue"])}" href="{self.link(t, first)}">{e(t["start"])}</a>' if first else ""
-            ready = f'<p>{e(t["ready_in"])}</p>{links}' if others and not first else ""
+            ready = f'<p>{e(t["ready_in"])}</p>{links}' if others and not first and not books else ""
+            shelf = f'<section class="part"><h2>{e(t["nav_handbook"])}</h2>{self.shelf(t, books)}</section>' if books else ""
             names = {u["id"].split("-")[0] for u in self.languages[target]["plan"]} | units.keys()
-            rest = " ".join(x.upper() for x in LEVELS if x not in names)
+            rest = " ".join(x.upper() for x in LEVELS if x[0] != "f" and x not in names)
             rest = f'<p class="levels">{rest} <span class="wait">{e(t["later"])}</span></p>' if rest else ""
-            books = "".join(
-                f'<aside class="book" aria-labelledby="book-{b["level"]}">{self.cover(b)}<h2 id="book-{b["level"]}">{e(t["nav_handbook"])} {b["level"].upper()}</h2>'
-                f'<ul>{"".join(f"<li>{f}</li>" for f in self.files(b))}</ul><p><a href="{t["prefix"]}/handbook/">{e(t["books_all"])}</a></p></aside>'
-                for b in self.books.of(target, code))
             ways = "".join(self.way(t, target, x, units.get(x, {})) for x in LEVELS if x in names)
+            ways = f'<div class="part ways">{ways}{rest}</div>' if units else f'<p class="part quiet">{e(t["online_later"])}</p>' if books else ""
             body = f"""\
 <header class="start"><div><h1>{self.span(target, e(own))}</h1><p class="about">{e(title)}</p>{button}{self.draft(t, target)}{ready}</div>
 {cast}</header>
-<div class="two">
-<div class="books-of">{books}</div>
-<div class="ways">{ways}{rest}
-<p class="help">{e(self.fill(t, 'help_text', target))} <a href="{GITHUB}language3-courses/labels/lang%2F{target}">{e(t['help_link'])}</a></p></div>
-</div>"""
+{shelf}
+{ways}
+<p class="part">{e(self.fill(t, 'help_text', target))} <a href="{GITHUB}language3-courses/labels/lang%2F{target}">{e(t['help_link'])}</a></p>"""
         self.page(t, f"/learn/{target}/", f"{title} | {t['title']}", f"{title}. {t['tagline']}.", f'<div class="of-{target}">{body}</div>',
                   "language", self.licence(target) and self.fill(t, "footer_licence_own", target, licence=self.licence(target)[0]))
 
     def handbook(self, t):
-        code, groups = t["code"], []
-        head = "".join(f'<th scope="col">{x}</th>' for x in (e(t["books_cover"]), e(t["books_learner"]), "PDF", "EPUB"))
-        learners = {x["code"]: x for x in self.texts}
-        for target in (*self.order(t), *self.only_books, None):
-            books = sorted(self.books.of(target), key=lambda b: (b["learner"] != code, b["learner"], b["level"]))
+        """The shelf: the covers of all books for the readers of this page, language by language."""
+        code, groups, jumps = t["code"], [], []
+        for target in self.order(t):
+            books = self.books.of(target, code)
             if not books:
                 continue
-            title = (self.span(target, e(self.own(target)), more=' class="name"') + ("" if self.name(t, target) == self.own(target) else f' <span class="quiet">{e(self.name(t, target))}</span>')
-                     if target else f'<span class="name">{e(t["books_general"])}</span>')
-            rows = []
-            for b in books:
-                o = learners.get(b["learner"])
-                who = f'<span lang="{o["lang"]}">{e(o["own"])}</span>' if o else e(b["learner"])
-                what = f' <b>{b["level"].upper()}</b>' if target else f'<br><span lang="{o["lang"]}">{e(b["title"])}</span>' if o else ""
-                files = "".join(f"<td>{f}</td>" for f in self.files(b))
-                rows.append(f'<tr><td>{self.cover(b, lazy=True)}</td><td>{who}{what}<time datetime="{e(b["date"])}">{e(b["date"])}</time></td>{files}</tr>')
-            groups.append(f'<tbody class="of-{target or 'all'}"><tr><th scope="rowgroup" colspan="4">{title}</th></tr>{"".join(rows)}</tbody>')
+            name, own = self.name(t, target), self.own(target)
+            small = "" if name == own else f' <small lang="{t["lang"]}">{e(name)}</small>'
+            jumps.append(f'<li class="of-{target}"><a href="#{target}">{self.span(target, e(own))}</a></li>')
+            groups.append(f'<section class="of-{target}" id="{target}"><h2>{self.span(target, e(own), more=' class="name"')}{small}</h2>{self.shelf(t, books)}</section>')
+        books = self.books.of(None, code)
+        if books:
+            groups.append(f'<section id="all"><h2>{e(t["books_general"])}</h2>{self.shelf(t, books)}</section>')
         draft = "" if any(b["read"] for b in self.books.all) else f'<p class="draft"><b>{e(t["draft"])}{t["stop"]}</b>{t["space"]}{e(t["handbook_draft"])}</p>'
+        tag, date = self.releases["handbook"], max(b["date"] for b in self.books.all)
         self.page(t, "/handbook/", f"{t['handbook_title']} | {t['title']}", t["handbook_text"], f"""\
 <h1>{e(t['handbook_title'])}</h1>
-<p>{e(t['handbook_text'])}</p>
+<p class="lead">{e(t['handbook_text'])}{t["space"]}{self.by(t)}</p>
+<ul class="jumps">{"".join(jumps)}</ul>
+<div class="library">{"".join(groups)}</div>
 {draft}
-<table class="books"><thead><tr>{head}</tr></thead>{"".join(groups)}</table>
-<p class="all"><a href="{GITHUB}language3-handbook/releases">{e(t['releases'])}</a></p>""", "download")
+<p>{e(t['updated'])} <time datetime="{e(date)}">{e(date)}</time>, <a href="{GITHUB}language3-handbook/releases/tag/{e(tag)}">{e(tag)}</a>. <a href="{GITHUB}language3-handbook/releases">{e(t['releases'])}</a></p>""", "download")
 
     def credits(self, t):
         readers, books = {}, {}
@@ -531,6 +552,7 @@ class Site:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(title)}</title>
 <meta name="description" content="{e(about)}">
+<meta name="author" content="{AUTHOR}">
 <link rel="icon" href="{self.assets['icon.svg']}" type="image/svg+xml">
 <link rel="preload" href="{self.assets['baloo.woff2']}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{STYLE}">
@@ -550,6 +572,7 @@ class Site:
 </main>
 <footer>
 <ul>{item("/credits/", "nav_credits")}<li><a href="{GITHUB}language3-courses/labels/no-code">{e(t['help'])}</a></li><li><a href="{GITHUB}language3">{e(t['footer_source'])}</a></li></ul>
+<p><b>{e(t['title'])}{t['stop']}</b>{t['space']}{self.by(t)}</p>
 <p>{e(licence or t['footer_licence'])}</p><p>{e(t['footer_privacy'])}</p>
 </footer>
 </body>
@@ -583,12 +606,18 @@ class Site:
 
     def style(self):
         """The style comes after the pages, because its fonts have only the signs that stand in the titles of the pages."""
-        letters = {"title-zh.woff2": set(), "title-ja.woff2": set()}
+        letters = {name: set() for name in SIGNS}
         for text in self.pages.values():
             for m in re.finditer(r'<(h[1-3])\b.*?</\1>|<(\w+)[^>]*class="(?:name|title|hand)"[^>]*>.*?</\2>', text, re.S):
-                letters["title-ja.woff2" if 'lang="ja"' in m[0] else "title-zh.woff2"] |= set(re.sub(r"<[^>]*>", "", m[0]))
+                for x in re.sub(r"<[^>]*>", "", m[0]):
+                    if "\u0900" <= x <= "\u097f":
+                        letters["title-hi.woff2"].add(x)
+                    elif "\uac00" <= x <= "\ud7a3":
+                        letters["title-ko.woff2"].add(x)
+                    elif x >= "\u2e80":
+                        letters["title-ja.woff2" if 'lang="ja"' in m[0] else "title-zh.woff2"].add(x)
         for name, found in letters.items():
-            self.asset(name, name, signs(name, {x for x in found if ord(x) >= 0x2E80}))
+            self.asset(name, name, signs(name, found | {" "}))
         css = "".join((SITE / "static" / x).read_text(encoding="utf-8") for x in ("tokens.css", "style.css"))
         return self.asset("style.css", "style.css", re.sub(r"url\(([\w.-]+)\)", lambda m: f"url({self.assets[m[1]]})", css).encode())
 
