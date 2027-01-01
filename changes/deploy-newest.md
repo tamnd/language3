@@ -1,0 +1,2 @@
+- Fixed: The deploy of an older commit does not replace a newer site.
+- Added: When a run on `main` or the hourly refresh fails, an issue says that the site online can be old.

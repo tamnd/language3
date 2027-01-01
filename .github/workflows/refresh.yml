@@ -21,6 +21,7 @@ jobs:
     permissions:
       contents: read
       actions: write # to start ci.yml
+      issues: write # to say that the refresh failed
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,3 +34,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run ci.yml --ref main
+      - name: Open an issue, or write on the open one
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/alarm.sh
