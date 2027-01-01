@@ -459,7 +459,8 @@ class Site:
             name, own = self.name(t, target), self.own(target)
             small = "" if name == own else f' <small lang="{t["lang"]}">{e(name)}</small>'
             jumps.append(f'<li class="of-{target}"><a href="#{target}">{self.span(target, e(own))}</a></li>')
-            groups.append(f'<section class="of-{target}" id="{target}"><h2>{self.span(target, e(own), more=' class="name"')}{small}</h2>{self.shelf(t, books)}</section>')
+            learn = f'<p class="online"><a href="{t["prefix"]}/learn/{target}/">{e(t["learn_online"])}</a></p>' if self.first(target, code) else ""
+            groups.append(f'<section class="of-{target}" id="{target}"><h2>{self.span(target, e(own), more=' class="name"')}{small}</h2>{learn}{self.shelf(t, books)}</section>')
         books = self.books.of(None, code)
         if books:
             groups.append(f'<section id="all"><h2>{e(t["books_general"])}</h2>{self.shelf(t, books)}</section>')

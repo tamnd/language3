@@ -138,6 +138,8 @@ footer p { max-width: none; margin: 0 0 .3rem; }
 .library h2 { margin-bottom: .9rem; font-size: 1.9rem; }
 .library h2 .name { color: var(--own); }
 .library h2 small { font: 400 1rem var(--text), var(--cjk), sans-serif; color: var(--quiet); }
+.library .online { margin: -.5rem 0 1.1rem; }
+.library .online a { display: inline-block; padding-block: .3rem; }
 .download .draft { margin-top: 3rem; }
 
 /* The way of the units: one line down the page, with a number for each unit */
