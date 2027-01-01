@@ -96,6 +96,14 @@ footer p { max-width: none; margin: 0 0 .3rem; }
 .start h1 { font-size: clamp(3.4rem, 1.8rem + 7.4vw, 7.4rem); line-height: 1.08; color: var(--own); }
 .start p { margin: .1rem 0 0; }
 .start .draft { margin-top: 1rem; }
+.start h1 a { color: inherit; text-decoration: none; }
+.start h1 a:hover { text-decoration: underline; text-decoration-thickness: .05em; }
+.start h1 small { font-size: .55em; color: var(--ink); white-space: nowrap; }
+.start h1 small span { font: 400 .5em var(--text), var(--cjk), sans-serif; color: var(--quiet); }
+.start .files { display: flex; flex-wrap: wrap; gap: 0 1.4rem; margin-top: 1rem; }
+.start .row { margin-top: .6rem; }
+.start .row a { display: inline-block; padding-block: .3rem; }
+.start .row [aria-current] { color: var(--own); text-decoration: none; }
 .start .about { font-size: 1.25rem; }
 .draft b { color: var(--draft); }
 .button { display: inline-block; margin-top: 1.2rem; padding: .8rem 1.6rem; background: var(--button); color: var(--on-button); font-size: 1.25rem; font-weight: 700; text-decoration: none; }
@@ -121,6 +129,10 @@ footer p { max-width: none; margin: 0 0 .3rem; }
 .shelf .cover:hover img { transform: translateY(-.35rem); }
 .shelf h3 { font-size: 1.15rem; line-height: 1.2; }
 .shelf h3 b { color: var(--own); }
+.shelf h3 a { color: inherit; text-decoration: none; }
+.shelf h3 a:hover { text-decoration: underline; text-decoration-color: var(--own); text-decoration-thickness: .1em; }
+.shelf .count { color: var(--ink); }
+.shelf .count b { color: var(--own); }
 .shelf h3 span { font: 400 .92rem var(--text), var(--cjk), sans-serif; color: var(--quiet); }
 .shelf p { margin: 0; font-size: .92rem; line-height: 1.35; color: var(--quiet); }
 .files { display: grid; margin-top: .15rem; }
@@ -144,8 +156,6 @@ footer p { max-width: none; margin: 0 0 .3rem; }
 
 /* The way of the units: one line down the page, with a number for each unit */
 
-.way + .way { margin-top: 3rem; }
-.way > h2 { margin-bottom: 1.2rem; }
 .path > li { position: relative; display: grid; grid-template-columns: 2.8rem minmax(0, 1fr); column-gap: 1.2rem; padding-bottom: 1.6rem; }
 .path > li:not(:last-child)::before { content: ""; position: absolute; left: 1.3rem; top: 0; bottom: 0; width: .2rem; background: var(--line); }
 .path .number { position: relative; width: 2.8rem; height: 2.6rem; display: grid; place-items: center; font-size: 1.4rem; line-height: 1; background: var(--paper); color: var(--quiet); }

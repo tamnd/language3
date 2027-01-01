@@ -3,8 +3,9 @@
 //
 // For each page, with the headers of the file _headers: no message of the browser, no load from another site, nothing
 // wider than a small phone, no fault of axe in light and in dark, and a theme that stays. Then the way of the units: a
-// unit that waits has no link, and the page shows which units this browser has done. A lesson of the player has its own
-// checks in language3-app, so here it only opens, with no message of the browser.
+// unit that waits has no link, the page of a book shows which units this browser has done, and the page of a language
+// counts them. A reader comes from the first page to each lesson by links. A lesson of the player has its own checks in
+// language3-app, so here the first and the last one of each book only open, with no message of the browser.
 import { readFile, readdir, mkdir } from "node:fs/promises";
 import { createServer } from "node:http";
 import { availableParallelism } from "node:os";
@@ -87,25 +88,43 @@ async function look(path) {
   return true;
 }
 
-// The way of the units on the page of a language: with no unit done, and with the first one done.
+// The units on the page of a book and on the page of a language: with no unit done, with the first one done, and with the
+// last unit of the first book done.
 async function follow(path) {
   const { context, page, say } = await open({ viewport: PHONE }, path);
   if (await page.locator(".path .later a").count()) say("a unit that waits has a link");
-  const ready = page.locator(".path .ready");
-  const count = await ready.count();
-  if (count) {
-    const button = page.locator(".button[data-continue]");
-    const href = (n) => ready.nth(n).locator("a").getAttribute("href");
-    if ((await button.getAttribute("href")) !== (await href(0))) say("the button does not start the first unit");
-    if (await page.locator(".done-word:visible").count()) say("a unit is done before the reader did it");
-    await page.evaluate((unit) => localStorage.setItem("lessons", JSON.stringify({ [unit]: 1 })), await ready.first().getAttribute("data-unit"));
+  const button = page.locator("[data-continue]");
+  const keys = await page.evaluate(() => [...document.querySelectorAll("[data-unit], [data-units]")].flatMap((x) =>
+    x.dataset.unit ?? x.dataset.units.split(" ").map((n) => `${x.dataset.way}/${n}`)));
+  const marks = page.locator(".done-word:visible, .count b:visible");
+  const goes = async (key) => new URL(await button.evaluate((b) => b.href)).pathname === `/learn/${key}/`;
+  const reach = async (key) => {
+    await page.evaluate((unit) => localStorage.setItem("lessons", JSON.stringify({ [unit]: 1 })), key);
     await page.reload();
-    if (!(await ready.first().locator(".done-word").isVisible())) say("the page does not show the unit that is done");
-    if (count > 1 && !(await button.evaluate((b) => b.href)).endsWith(await href(1))) say("the button does not go on with the next unit");
-    if ((await page.goto(origin + (await href(0)))).status() !== 200) say("the first unit does not open");
+    if ((await marks.count()) !== 1) say(`the page does not show that the unit ${key} is done`);
+  };
+  if (keys.length) {
+    if (!(await goes(keys[0]))) say("the button does not start the first unit");
+    if (await marks.count()) say("a unit is done before the reader did it");
+    await reach(keys[0]);
+    if (keys.length > 1 && !(await goes(keys[1]))) say("the button does not go on with the next unit");
+    await reach(keys.at(-1));
+    if (keys.length > 1 && !(await goes(keys[0]))) say("the button does not go back to the first unit that is not done");
+    if ((await page.goto(await button.evaluate((b) => b.href))).status() !== 200) say("the first unit does not open");
   }
   await context.close();
-  return count;
+  return keys.length && (await readFile(join(root, path, "index.html"), "utf8")).split("data-unit=").length - 1;
+}
+
+// The units that a reader can find: the links of all pages of books, and the links to these pages.
+async function reachable() {
+  const linked = new Set();
+  for (const path of paths.filter((p) => !lesson(p))) {
+    const text = await readFile(join(root, path.endsWith("/") ? `${path}index.html` : path), "utf8");
+    const main = text.slice(text.indexOf("<main"), text.indexOf("</main>"));
+    for (const [, to] of main.matchAll(/href="([^"?#]*)/g)) linked.add(to);
+  }
+  for (const path of paths) if (path.includes("/learn/") && !linked.has(path)) faults.push(`${path}: no page has a link to this page`);
 }
 
 async function visit(path) {
@@ -127,11 +146,19 @@ async function shoot(path) {
 
 let work;
 let units = 0;
+let opened = 0;
 if (shots) {
   await mkdir(shots, { recursive: true });
   work = (process.argv.length > 4 ? process.argv.slice(4) : paths.filter((p) => !lesson(p))).map((p) => () => shoot(p));
 } else {
-  work = paths.flatMap((p) => lesson(p) ? [() => visit(p)] : [() => look(p), async () => { units += await follow(p); }]);
+  await reachable();
+  // All lessons have the same code and links.py looks for their files, so the first and the last unit of each book are enough.
+  const ends = new Set(Object.values(Object.groupBy(paths.filter(lesson), (p) => p.replace(/\d+\/$/, ""))).flatMap((all) => {
+    const inOrder = all.toSorted((a, b) => a.localeCompare(b, "en", { numeric: true }));
+    return [inOrder[0], inOrder.at(-1)];
+  }));
+  opened = ends.size;
+  work = paths.flatMap((p) => lesson(p) ? (ends.has(p) ? [() => visit(p)] : []) : [() => look(p), async () => { const links = await follow(p); units += links; }]);
 }
 const jobs = work[Symbol.iterator]();
 await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, async () => { for (const job of jobs) await job(); }));
@@ -142,4 +169,4 @@ if (faults.length) {
   console.log([...new Set(faults)].join("\n"));
   process.exit(1);
 }
-console.log(shots ? `pages: pictures of ${work.length} pages` : `pages: ${paths.length} pages are good, with ${units} links to units`);
+console.log(shots ? `pages: pictures of ${work.length} pages` : `pages: ${paths.filter((p) => !lesson(p)).length} pages are good, with ${units} links to units, and ${opened} of ${paths.filter(lesson).length} lessons opened`);

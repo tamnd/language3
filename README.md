@@ -65,7 +65,7 @@ The site has no course text of its own.
 
 - `scripts/links.py`: each internal link and anchor, the site map, and at most 100 KB for a page without its fonts.
 - `html-validate`: the HTML of each page.
-- `scripts/pages.mjs`: each page in Chrome with the headers of `_headers`. It looks for messages of the browser, loads from other sites, parts that are wider than a small phone, faults that axe finds in light and in dark, and a theme that does not stay. It wants a contrast of 4.5 to 1 for all text. It also follows the way of the units: a unit that waits has no link, and a unit that is done has a mark. The lessons have their own checks in language3-app, so here each lesson only opens.
+- `scripts/pages.mjs`: each page in Chrome with the headers of `_headers`. It looks for messages of the browser, loads from other sites, parts that are wider than a small phone, faults that axe finds in light and in dark, and a theme that does not stay. It wants a contrast of 4.5 to 1 for all text. It also follows the way of the units: a unit that waits has no link, and a unit that is done has a mark. Each page of a book and each lesson must have a link from another page. The lessons have their own checks in language3-app, so here only the first and the last lesson of each book open.
 
 ## Help
 

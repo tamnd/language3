@@ -241,6 +241,7 @@ class Site:
 
         self.pins, self.out, self.releases, self.books = pins, out, releases, books
         self.pages, self.count = {}, 0
+        self.places = {}  # the languages of the interface that have a path
         courses = Courses(folder)
         texts = [tomllib.loads(p.read_text(encoding="utf-8")) for p in (SITE / "text").glob("*.toml")]
         self.texts = sorted(texts, key=lambda t: t["order"])
@@ -321,10 +322,15 @@ class Site:
     def units(self, target, learner):
         """The lessons that exist for these learners: {level: {number: lesson}}."""
         out = {}
-        for (x, y, level, unit), lesson in sorted(self.lessons.items()):
+        for (x, y, level, unit), lesson in sorted(self.lessons.items(), key=lambda p: (LEVELS.index(p[0][2][:2]), p[0])):
             if (x, y) == (target, learner):
                 out.setdefault(level, {})[unit] = lesson
         return out
+
+    def levels(self, target, learner):
+        """The levels with a book or with lessons for these learners. The level b1 can have the two books b1-1 and b1-2."""
+        found = {b["level"] for b in self.books.of(target, learner)} | self.units(target, learner).keys()
+        return sorted(found, key=lambda x: (LEVELS.index(x[:2]), x))
 
     def first(self, target, learner):
         return next((lesson for level in self.units(target, learner).values() for lesson in level.values()), None)
@@ -355,7 +361,7 @@ class Site:
         code, rows = t["code"], []
         for target in self.order(t):
             name, own = self.name(t, target), self.own(target)
-            has = {b["level"][:2] for b in self.books.of(target, code)} | self.units(target, code).keys()
+            has = {x[:2] for x in self.levels(target, code)}
             levels = " ".join(x.upper() for x in LEVELS if x in has)
             small = "" if name == own else f"<span>{e(name)}</span> "
             levels = f'<b class="levels">{levels}</b>' if levels else f'<span class="wait">{e(t["later"])}</span>' if target != code else ""
@@ -380,19 +386,39 @@ class Site:
         return [f'<a class="file" href="{address}"><span class="hear">{e(what)}: </span>{kind.upper()}<small> {size(number)}</small></a> '
                 for kind, (address, number) in sorted(book["files"].items(), reverse=True)]
 
-    def level(self, t, book):
+    def level(self, t, level):
         """The level of a book, and its number when the level has two books."""
-        level, _, number = book["level"].partition("-")
+        level, _, number = level.partition("-")
         return f"<b>{level.upper()}</b>" + (f" <span>{e(t['book_number'].format(n=number))}</span>" if number else "")
 
     def shelf(self, t, books, tag="h3"):
         """The covers of some books side by side. Each cover opens the PDF."""
         rows = []
         for b in books:
-            about = f"<{tag}>{self.level(t, b)}</{tag}>" if b["target"] else ""
-            story = f"<p>{e(b['story'])}</p>" if b["story"] else ""
-            cover = f'<a class="cover" href="{b["files"]["pdf"][0]}" tabindex="-1" aria-hidden="true">{self.cover(b, lazy=True)}</a>' if "pdf" in b["files"] else self.cover(b, lazy=True)
-            rows.append(f'<li>{cover}{about}{story}<div class="files">{"".join(self.files(t, b))}</div></li>')
+            about = f"<{tag}>{self.level(t, b['level'])}</{tag}>" if b["target"] else ""
+            rows.append(f'<li>{self.covered(b, b["files"]["pdf"][0] if "pdf" in b["files"] else None)}{about}{self.under(t, b)}</li>')
+        return f'<ul class="shelf">{"".join(rows)}</ul>'
+
+    def covered(self, book, address):
+        """The cover as a link. The title below it is the same link for the keyboard and for a screen reader."""
+        cover = self.cover(book, lazy=True)
+        return f'<a class="cover" href="{address}" tabindex="-1" aria-hidden="true">{cover}</a>' if address and cover else cover
+
+    def under(self, t, book):
+        """The story of a book and its files."""
+        story = f"<p>{e(book['story'])}</p>" if book["story"] else ""
+        return f'{story}<div class="files">{"".join(self.files(t, book))}</div>'
+
+    def books_online(self, t, target):
+        """The books of one language with their lessons. Each one opens its page with the units. path.js writes how many are done."""
+        rows, units, books = [], self.units(target, t["code"]), {b["level"]: b for b in self.books.of(target, t["code"])}
+        for level in self.levels(target, t["code"]):
+            book, lessons = books.get(level), units.get(level, {})
+            name = self.level(t, level)
+            address = f'{t["prefix"]}/learn/{target}/{level}/' if lessons else book["files"].get("pdf", (None,))[0]
+            title = f'<h3><a href="{address}">{name}</a></h3>' if lessons else f"<h3>{name}</h3>"
+            count = f'<p class="count" data-way="{target}/{level}" data-units="{" ".join(map(str, lessons))}"><b hidden></b> {e(t["units"].format(n=len(lessons)))}</p>' if lessons else ""
+            rows.append(f'<li>{self.covered(book, address) if book else ""}{title}{count}{self.under(t, book) if book else ""}</li>')
         return f'<ul class="shelf">{"".join(rows)}</ul>'
 
     def cover(self, book, alt="", lazy=False):
@@ -403,7 +429,7 @@ class Site:
 
     def way(self, t, target, level, lessons):
         """The units of one level as a line down the page. A unit without a lesson has no link."""
-        plan = {int(u["id"].rsplit("u", 1)[1]): u for u in self.languages[target]["plan"] if u["id"].startswith(level)}
+        plan = {int(u["id"].rsplit("u", 1)[1]): u for u in self.languages[target]["plan"] if u["id"].rsplit("-", 1)[0] == level}
         rows, waiting = [], [n for n in sorted(plan) if n not in lessons]
         for n, x in sorted(lessons.items()):
             under = " ".join(filter(None, (e(x.get("subtitle") or ""), f'<span class="quiet">{e(t["minutes"].format(n=x["minutes"]))}</span>' if x.get("minutes") else "")))
@@ -416,7 +442,7 @@ class Site:
         elif waiting:
             numbers = "".join(f"<b>{n}</b> " for n in waiting[1:])
             rows.append(f'<li class="later"><b class="number">{waiting[0]}</b><p>{numbers}<span class="wait">{e(t["later"])}</span></p></li>')
-        return f'<section class="way" aria-labelledby="{level}"><h2 id="{level}">{level.upper()}</h2><ol class="path">{"".join(rows)}</ol></section>'
+        return f'<ol class="path">{"".join(rows)}</ol>'
 
     def language(self, t, target):
         code, own, name = t["code"], self.own(target), self.name(t, target)
@@ -434,20 +460,37 @@ class Site:
             first, books = self.first(target, code), self.books.of(target, code)
             button = f'<a class="button" data-continue="{e(t["continue"])}" href="{self.link(t, first)}">{e(t["start"])}</a>' if first else ""
             ready = f'<p>{e(t["ready_in"])}</p>{links}' if others and not first and not books else ""
-            shelf = f'<section class="part"><h2>{e(t["nav_handbook"])}</h2>{self.shelf(t, books)}</section>' if books else ""
-            names = {u["id"].split("-")[0] for u in self.languages[target]["plan"]} | units.keys()
+            shelf = f'<section class="part"><h2>{e(t["books"])}</h2>{self.books_online(t, target)}</section>' if books or units else ""
+            names = {x[:2] for x in self.levels(target, code)}
             rest = " ".join(x.upper() for x in LEVELS if x[0] != "f" and x not in names)
-            rest = f'<p class="levels">{rest} <span class="wait">{e(t["later"])}</span></p>' if rest else ""
-            ways = "".join(self.way(t, target, x, units.get(x, {})) for x in LEVELS if x in names)
-            ways = f'<div class="part ways">{ways}{rest}</div>' if units else f'<p class="part quiet">{e(t["online_later"])}</p>' if books else ""
+            rest = f'<p class="levels">{rest} <span class="wait">{e(t["later"])}</span></p>' if rest and names else ""
+            soon = f'<p class="part quiet">{e(t["online_later"])}</p>' if books and not units else ""
             body = f"""\
 <header class="start"><div><h1>{self.span(target, e(own))}</h1><p class="about">{e(title)}</p>{button}{self.draft(t, target)}{ready}</div>
 {cast}</header>
 {shelf}
-{ways}
+{rest}{soon}
 <p class="part">{e(self.fill(t, 'help_text', target))} <a href="{GITHUB}language3-courses/labels/lang%2F{target}">{e(t['help_link'])}</a></p>"""
         self.page(t, f"/learn/{target}/", f"{title} | {t['title']}", f"{title}. {t['tagline']}.", f'<div class="of-{target}">{body}</div>',
                   "language", self.licence(target) and self.fill(t, "footer_licence_own", target, licence=self.licence(target)[0]))
+
+    def book(self, t, target, level, lessons):
+        """The page of one book online: all its units, and the ways to its other books and its files."""
+        code, own, units = t["code"], self.own(target), lessons[t["code"]]
+        name = re.sub(r"<[^>]*>", "", self.level(t, level))
+        about = f'{upper(self.fill(t, "page_title", target))}, {name}'
+        book = next((b for b in self.books.of(target, code) if b["level"] == level), None)
+        story = f'<p class="about">{e(book["story"])}</p>' if book and book["story"] else ""
+        online = [x for x in self.levels(target, code) if x in self.units(target, code)]
+        others = "".join(f'<li><a href="{t["prefix"]}/learn/{target}/{x}/"{' aria-current="page"' if x == level else ""}>{self.level(t, x)}</a></li>' for x in online)
+        others = f'<nav aria-label="{e(t["books"])}"><ul class="row">{others}</ul></nav>' if len(online) > 1 else ""
+        files = f'<div class="files">{"".join(self.files(t, book))}</div>' if book else ""
+        self.page(t, f"/learn/{target}/{level}/", f"{self.name(t, target)} {name} | {t['title']}", f"{about}. {t['units'].format(n=len(units))}.", f"""\
+<div class="of-{target}"><header class="start"><div><h1><a href="{t["prefix"]}/learn/{target}/">{self.span(target, e(own))}</a> <small>{self.level(t, level)}</small></h1>{story}
+<a class="button" data-continue="{e(t["continue"])}" href="{self.link(t, next(iter(units.values())))}">{e(t["start"])}</a>{files}{others}</div></header>
+<div class="part">{self.way(t, target, level, units)}</div></div>""",
+                  "language", self.licence(target) and self.fill(t, "footer_licence_own", target, licence=self.licence(target)[0]),
+                  [o for o in self.texts if o["code"] in lessons], f"/learn/{target}/")
 
     def handbook(self, t):
         """The shelf: the covers of all books for the readers of this page, language by language."""
@@ -529,14 +572,15 @@ class Site:
 <p>{e(t['missing_text'])}</p>
 <p><a href="{t['prefix']}/">{e(t['missing_link'])}</a></p>""")
 
-    def page(self, t, path, title, about, body, kind="text", licence=None):
-        """One page with its frame. The same path exists in each language of the interface."""
-        real = path != "/404.html"
+    def page(self, t, path, title, about, body, kind="text", licence=None, texts=None, instead="/"):
+        """One page with its frame. The path exists in each language of `texts`. The other languages have the page `instead`."""
+        real, texts = path != "/404.html", texts or self.texts
+        self.places[path] = texts
         speak = "".join(
-            f'<li><a lang="{o["lang"]}" hreflang="{o["lang"]}" href="{o["prefix"]}{path if real else "/"}"{' aria-current="true"' if o is t else ""}>{e(o["own"])}</a></li>'
+            f'<li><a lang="{o["lang"]}" hreflang="{o["lang"]}" href="{o["prefix"]}{path if real and o in texts else instead}"{' aria-current="true"' if o is t else ""}>{e(o["own"])}</a></li>'
             for o in self.texts)
-        links = "".join(f'<link rel="alternate" hreflang="{o["lang"]}" href="{ADDRESS}{o["prefix"]}{path}">\n' for o in self.texts)
-        links += f'<link rel="alternate" hreflang="x-default" href="{ADDRESS}{self.texts[0]["prefix"]}{path}">\n'
+        links = "".join(f'<link rel="alternate" hreflang="{o["lang"]}" href="{ADDRESS}{o["prefix"]}{path}">\n' for o in texts)
+        links += f'<link rel="alternate" hreflang="x-default" href="{ADDRESS}{texts[0]["prefix"]}{path}">\n'
         links += f'<link rel="canonical" href="{ADDRESS}{t["prefix"]}{path}">'
         if not real:
             links = '<meta name="robots" content="noindex">'
@@ -544,7 +588,7 @@ class Site:
             return f'<li><a href="{t["prefix"]}{p}"{' aria-current="page"' if p == path else ""}>{e(t[key])}</a></li>'
 
         nav = item("/handbook/", "nav_handbook")
-        script = f'<script type="module" src="{self.assets["path.js"]}"></script>\n' if 'class="ready"' in body else ""
+        script = f'<script type="module" src="{self.assets["path.js"]}"></script>\n' if "data-continue=" in body else ""
         self.pages[t["prefix"] + path] = f"""\
 <!DOCTYPE html>
 <html lang="{t['lang']}">
@@ -648,6 +692,12 @@ class Site:
             self.missing(t)
             for target in self.languages:
                 self.language(t, target)
+        books = {}
+        for (target, learner, level, unit), lesson in sorted(self.lessons.items()):
+            books.setdefault((target, level), {}).setdefault(learner, {})[unit] = lesson
+        for (target, level), lessons in books.items():
+            for t in (t for t in self.texts if t["code"] in lessons):
+                self.book(t, target, level, lessons)
         style = self.style()
         for path, text in self.pages.items():
             self.put(path + ("index.html" if path.endswith("/") else ""), text.replace(STYLE, style))
@@ -655,9 +705,8 @@ class Site:
             self.learn()
         entries = "".join(
             f"<url><loc>{ADDRESS}{o['prefix']}{path}</loc>"
-            + "".join(f'<xhtml:link rel="alternate" hreflang="{a["lang"]}" href="{ADDRESS}{a["prefix"]}{path}"/>' for a in self.texts)
-            + "</url>\n" for path in self.pages if path.endswith("/") and not path.startswith(tuple(o["prefix"] + "/" for o in self.texts if o["prefix"]))
-            for o in self.texts)
+            + "".join(f'<xhtml:link rel="alternate" hreflang="{a["lang"]}" href="{ADDRESS}{a["prefix"]}{path}"/>' for a in texts)
+            + "</url>\n" for path, texts in self.places.items() if path.endswith("/") for o in texts)
         entries += "".join(f"<url><loc>{ADDRESS}{path}</loc></url>\n" for path in sorted({x["path"] for x in self.lessons.values()}))
         self.put("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
                                 f'xmlns:xhtml="http://www.w3.org/1999/xhtml">\n{entries}</urlset>\n')
