@@ -2,6 +2,7 @@
   "root": true,
   "extends": ["html-validate:recommended", "html-validate:document"],
   "rules": {
+    "doctype-style": "off",
     "long-title": "off",
     "no-trailing-whitespace": "off",
     "require-sri": "off",

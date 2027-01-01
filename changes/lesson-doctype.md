@@ -1,0 +1,1 @@
+- Fixed: the check of the pages accepts the doctype of the online lessons in small letters. Both forms are valid HTML.
