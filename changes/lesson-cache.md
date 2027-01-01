@@ -1,0 +1,1 @@
+- Fixed: The browser keeps the files of the online lessons, and gets them in a compressed form.
