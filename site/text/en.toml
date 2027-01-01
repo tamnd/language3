@@ -34,6 +34,7 @@ later = "later"
 done = "done"
 minutes = "{n} min"
 ready_in = "The lessons are ready in:"
+learn_online = "Learn online"
 speak_first = "Choose the language that you speak:"
 online_later = "The lessons for the browser come later. The books are ready now."
 

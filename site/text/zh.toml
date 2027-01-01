@@ -34,6 +34,7 @@ later = "以后开放"
 done = "已学"
 minutes = "{n} 分钟"
 ready_in = "已有这些语言的课："
+learn_online = "在线学习"
 speak_first = "请选择你说的语言："
 online_later = "网页课程以后开放。书现在就可以下载。"
 

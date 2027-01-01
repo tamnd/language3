@@ -1,0 +1,1 @@
+- Added: On the page Handbook, each language has a link to its online lessons.
