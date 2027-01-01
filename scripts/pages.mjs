@@ -158,7 +158,7 @@ if (shots) {
     return [inOrder[0], inOrder.at(-1)];
   }));
   opened = ends.size;
-  work = paths.flatMap((p) => lesson(p) ? (ends.has(p) ? [() => visit(p)] : []) : [() => look(p), async () => { units += await follow(p); }]);
+  work = paths.flatMap((p) => lesson(p) ? (ends.has(p) ? [() => visit(p)] : []) : [() => look(p), async () => { const links = await follow(p); units += links; }]);
 }
 const jobs = work[Symbol.iterator]();
 await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, async () => { for (const job of jobs) await job(); }));
