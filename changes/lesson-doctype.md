@@ -1,0 +1,1 @@
+- Fixed: the check of the pages accepts the online lessons. Their doctype is in small letters, and a lesson page with its player can have 140,000 bytes.

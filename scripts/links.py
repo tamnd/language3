@@ -12,6 +12,7 @@ from urllib.parse import unquote, urlsplit
 
 ADDRESS = "https://language3.tamnd.com"
 LIMIT = 100_000  # bytes of a page with its style and script, without the fonts, from the plan of the site
+LESSON = 140_000  # the same for an online lesson, which has the complete player. The browser loads the player one time for all lessons.
 
 
 class Page(HTMLParser):
@@ -58,8 +59,9 @@ def main(folder="build"):
             elif url.fragment and url.fragment not in pages[target].ids:
                 faults.append(f"{here}: {link} has no such anchor")
         size = file.stat().st_size + sum(find(p).stat().st_size for p in page.parts if find(p).is_file())
-        if size > LIMIT:
-            faults.append(f"{here}: the page has {size} bytes, and the limit is {LIMIT}")
+        limit = LESSON if here.parts[0] == "learn" and len(here.parts) == 5 else LIMIT
+        if size > limit:
+            faults.append(f"{here}: the page has {size} bytes, and the limit is {limit}")
 
     listed = set(re.findall(r"<loc>(.*?)</loc>", (root / "sitemap.xml").read_text(encoding="utf-8")))
     real = {f"{ADDRESS}/{p.relative_to(root).as_posix()}".removesuffix("index.html") for p in pages if p.name != "404.html"}
