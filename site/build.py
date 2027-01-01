@@ -671,7 +671,9 @@ STYLE = "/static/style.css"  # the pages have this name until the style is there
 # The browser loads only files of this site. It runs no script and no style that stands in a page.
 # With `no-transform`, Cloudflare does not add its script that counts visitors to a page.
 # The names in /static and /lessons change with their bytes, so the browser keeps these files, and Cloudflare sends them in
-# a compressed form. Two files of the lessons always have the same name.
+# a compressed form. Cloudflare gives the rule of a path to the answer 404 too. So a lesson file that is missing for a
+# moment must not stay missing: the browser asks again after five minutes. The service worker of the lessons keeps the
+# files of a unit on the device, so this costs almost nothing. Two files of the lessons always have the same name.
 HEADERS = """\
 /*
   Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
@@ -688,7 +690,7 @@ HEADERS = """\
 
 /lessons/*
   ! Cache-Control
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=300
 
 /lessons/index.json
   ! Cache-Control

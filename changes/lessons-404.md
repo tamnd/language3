@@ -1,0 +1,1 @@
+- Fixed: A lesson file that is missing for a moment does not stay missing in the browser for a year. The browser asks again after five minutes.
