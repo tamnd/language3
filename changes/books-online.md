@@ -1,0 +1,4 @@
+- Added: Each book has its own page with its units, for example `/learn/vi/a1/`. It shows the units that this browser has done, and its button goes on with the next one.
+- Changed: The page of a language is a short shelf: each book with the number of its units and the units that are done.
+- Fixed: The units of the books of B1 and B2 had no link on the site.
+- Changed: The check of the pages opens the first and the last lesson of each book, and not each lesson.
