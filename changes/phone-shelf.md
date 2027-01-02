@@ -1,0 +1,6 @@
+- Added: Khmer has the people of its book on the first page and on its own page.
+- Changed: On a phone and on a tablet, the page Handbook has small covers from edge to edge, so it is about 40 in 100 shorter on a phone.
+- Fixed: The covers on the page of a language fill the width of a phone.
+- Fixed: On the first page, the levels stand below the name for each language, and the page is not wider than a tablet.
+- Fixed: The links "PDF" and "EPUB" have one line below them and more space for a finger.
+- Fixed: In the list of units, the minutes do not stand alone on a line.
