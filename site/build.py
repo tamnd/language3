@@ -474,6 +474,23 @@ class Site:
         self.page(t, f"/learn/{target}/", f"{title} | {t['title']}", f"{title}. {t['tagline']}.", f'<div class="of-{target}">{body}</div>',
                   "language", self.licence(target) and self.fill(t, "footer_licence_own", target, licence=self.licence(target)[0]))
 
+    def learn_index(self, t):
+        """All languages with lessons for the readers of this page, and the levels of each one. Both come from the lessons."""
+        rows = []
+        for target in self.order(t):
+            levels = self.units(target, t["code"])
+            if not levels:
+                continue
+            name, own = self.name(t, target), self.own(target)
+            small = "" if name == own else f' <small lang="{t["lang"]}">{e(name)}</small>'
+            links = "".join(f'<li><a href="{t["prefix"]}/learn/{target}/{x}/">{self.level(t, x)}</a></li> ' for x in levels)
+            rows.append(f'<li class="of-{target}"><h2><a href="{t["prefix"]}/learn/{target}/">{self.span(target, e(own), more=' class="name"')}</a>{small}</h2>'
+                        f'<ul aria-label="{e(name)}">{links}</ul></li>')
+        self.page(t, "/learn/", f"{t['learn_online']} | {t['title']}", f"{t['learn_online']}{t['stop']}{t['space']}{t['learn_text']}", f"""\
+<h1>{e(t['learn_online'])}</h1>
+<p class="lead">{e(t['learn_text'])}</p>
+<ul class="all">{"".join(rows)}</ul>""", "online")
+
     def book(self, t, target, level, lessons):
         """The page of one book online: all its units, and the ways to its other books and its files."""
         code, own, units = t["code"], self.own(target), lessons[t["code"]]
@@ -587,7 +604,7 @@ class Site:
         def item(p, key):
             return f'<li><a href="{t["prefix"]}{p}"{' aria-current="page"' if p == path else ""}>{e(t[key])}</a></li>'
 
-        nav = item("/handbook/", "nav_handbook")
+        nav = (item("/learn/", "nav_learn") if self.lessons else "") + item("/handbook/", "nav_handbook")
         script = f'<script type="module" src="{self.assets["path.js"]}"></script>\n' if "data-continue=" in body else ""
         self.pages[t["prefix"] + path] = f"""\
 <!DOCTYPE html>
@@ -687,6 +704,8 @@ class Site:
         self.static()
         for t in self.texts:
             self.home(t)
+            if self.lessons:
+                self.learn_index(t)
             self.handbook(t)
             self.credits(t)
             self.missing(t)

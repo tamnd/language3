@@ -116,13 +116,14 @@ async function follow(path) {
   return keys.length && (await readFile(join(root, path, "index.html"), "utf8")).split("data-unit=").length - 1;
 }
 
-// The units that a reader can find: the links of all pages of books, and the links to these pages.
+// The units that a reader can find: the links in the menu and in the text of each page of the site.
 async function reachable() {
   const linked = new Set();
   for (const path of paths.filter((p) => !lesson(p))) {
     const text = await readFile(join(root, path.endsWith("/") ? `${path}index.html` : path), "utf8");
-    const main = text.slice(text.indexOf("<main"), text.indexOf("</main>"));
-    for (const [, to] of main.matchAll(/href="([^"?#]*)/g)) linked.add(to);
+    // The menu of the site counts, and the links to the same page in another language do not.
+    const body = text.slice(text.indexOf('<nav class="pages"'), text.indexOf('<nav class="speak"')) + text.slice(text.indexOf("<main"), text.indexOf("</main>"));
+    for (const [, to] of body.matchAll(/href="([^"?#]*)/g)) linked.add(to);
   }
   for (const path of paths) if (path.includes("/learn/") && !linked.has(path)) faults.push(`${path}: no page has a link to this page`);
 }
