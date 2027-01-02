@@ -44,9 +44,9 @@ The drawings are in `site/pictures/`, each one with a record of its author, its 
 
 ## Put the site online
 
-The job `deploy` of [ci.yml](.github/workflows/ci.yml) runs after each merge to `main`. It takes the files that passed the checks and puts them on Cloudflare as static files. The settings are in [deploy/wrangler.toml](deploy/wrangler.toml). The keys are in the GitHub environment `production`, and only the branch `main` can use them. Then `scripts/online.py` compares each file online with the build, and it checks the headers and the page for a wrong address. A page that a reader opens with http goes to https with the script `theme.js`, because Cloudflare has one switch for this for all sites of the domain.
+The job `deploy` of [ci.yml](.github/workflows/ci.yml) runs after each merge to `main`. It takes the files that passed the checks and puts them on Cloudflare as static files. The settings are in [deploy/wrangler.toml](deploy/wrangler.toml). The keys are in the GitHub environment `production`, and only the branch `main` can use them. One deploy runs at a time, and a run with an older commit than `main` puts nothing online. Then `scripts/online.py` compares each file online with the build, and it checks the headers and the page for a wrong address. A page that a reader opens with http goes to https with the script `theme.js`, because Cloudflare has one switch for this for all sites of the domain.
 
-A new release of the books or of the lessons comes to the site without a hand. The file `releases.json` of the site names the two releases that it has. Each hour, [refresh.yml](.github/workflows/refresh.yml) compares it with the newest releases, and it starts `ci.yml` when one is new. You can also start `ci.yml` by hand.
+A new release of the books or of the lessons comes to the site without a hand. The file `releases.json` of the site names the two releases that it has. Each hour, [refresh.yml](.github/workflows/refresh.yml) compares it with the newest releases, and it starts `ci.yml` when one is new. You can also start `ci.yml` by hand. When a run on `main` or the refresh fails, `scripts/alarm.sh` opens an issue with the label `kind/ci`, or it writes a comment on the open one, at most one time in 20 hours.
 
 ## Where the data comes from
 
