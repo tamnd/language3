@@ -81,10 +81,12 @@ footer p { max-width: none; margin: 0 0 .3rem; }
 .names a:hover .name { color: var(--own); }
 .names small { display: block; font-size: .95rem; color: var(--quiet); }
 .author { white-space: nowrap; }
-.names small > * { margin-right: .25rem; }
-.names .levels { color: var(--own); font-size: .95rem; word-spacing: .12em; white-space: nowrap; }
+.names small > * { display: block; }
+.names .levels { margin: 0; color: var(--own); font-size: .95rem; word-spacing: .12em; white-space: nowrap; }
 @media (min-width: 44rem) {
   .names { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.4rem 2rem; margin-top: 2.8rem; }
+}
+@media (min-width: 64rem) { /* now there is room for a name beside its disc */
   .names a { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1.1rem; }
   .names .name { font-size: 1.9rem; }
 }
@@ -138,8 +140,7 @@ footer p { max-width: none; margin: 0 0 .3rem; }
 
 /* The covers of the books side by side */
 
-.shelf { --width: 7.2rem; display: flex; flex-wrap: wrap; gap: 1.8rem 1.4rem; }
-.shelf > li { width: var(--width); }
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.8rem, 1fr)); gap: 1.8rem 1.4rem; }
 .shelf img { display: block; width: 100%; height: auto; transition: transform .2s; }
 .shelf .cover { display: block; margin-bottom: .6rem; }
 .shelf .cover:hover img { transform: translateY(-.35rem); }
@@ -152,22 +153,31 @@ footer p { max-width: none; margin: 0 0 .3rem; }
 .shelf h3 span { font: 400 .92rem var(--text), var(--cjk), sans-serif; color: var(--quiet); }
 .shelf p { margin: 0; font-size: .92rem; line-height: 1.35; color: var(--quiet); }
 .files { display: grid; margin-top: .15rem; }
-.file { justify-self: start; padding-block: .2rem; font-size: .95rem; font-weight: 700; white-space: nowrap; }
-.file small { margin-left: .2rem; font-size: .88em; font-weight: 400; color: var(--quiet); }
-@media (min-width: 44rem) { .shelf { --width: 9.6rem; } }
+.file { justify-self: start; padding-block: .3rem; font-size: .95rem; font-weight: 700; white-space: nowrap; }
+.file small { display: inline-block; margin-left: .35rem; font-size: .88em; font-weight: 400; color: var(--quiet); } /* a block has no line below it */
+@media (min-width: 44rem) { .shelf { grid-template-columns: repeat(auto-fill, minmax(8.4rem, 1fr)); } }
+@media (min-width: 58rem) { .shelf { display: flex; flex-wrap: wrap; } .shelf > li { width: 9.6rem; } }
 
-/* The page Handbook: the shelves stand side by side when there is room */
+/* The page Handbook: small covers on a phone, three in a row, and shelves side by side when there is room */
 
 .jumps { display: flex; flex-wrap: wrap; gap: .1rem 1.3rem; margin: 1.4rem 0 0; }
 .jumps a { display: inline-block; padding-block: .3rem; font-size: 1.15rem; color: var(--own); text-decoration: none; }
 .jumps a:hover { text-decoration: underline; text-decoration-thickness: .1em; }
-.library { display: flex; flex-wrap: wrap; gap: 3.2rem 3.4rem; margin-top: 2.6rem; }
+.library { display: grid; gap: 2.6rem; margin-top: 2.2rem; }
 .library section { scroll-margin-top: 1rem; }
 .library h2 { margin-bottom: .9rem; font-size: 1.9rem; }
 .library h2 .name { color: var(--own); }
 .library h2 small { font: 400 1rem var(--text), var(--cjk), sans-serif; color: var(--quiet); }
 .library .online { margin: -.5rem 0 1.1rem; }
 .library .online a { display: inline-block; padding-block: .3rem; }
+@media (max-width: 57.99rem) {
+  .library section { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 1rem; }
+  .library h2 { font-size: 1.6rem; }
+  .library .online { margin: 0; }
+  .library .shelf { grid-column: 1 / -1; grid-template-columns: repeat(auto-fill, minmax(5.2rem, 1fr)); gap: 1.2rem .7rem; }
+  .library .shelf p { display: none; } /* the title stands on the cover and on the page of the language */
+}
+@media (min-width: 58rem) { .library { display: flex; flex-wrap: wrap; gap: 3.2rem 3.4rem; margin-top: 2.6rem; } }
 .download .draft { margin-top: 3rem; }
 
 /* The way of the units: one line down the page, with a number for each unit */
@@ -180,7 +190,8 @@ footer p { max-width: none; margin: 0 0 .3rem; }
 .path .title { display: block; font-size: clamp(1.6rem, 1.4rem + 1vw, 2.1rem); line-height: 1.2; color: var(--ink); text-decoration: none; }
 .path a.title::after { content: ""; position: absolute; inset: 0 0 1rem; }
 .path li:hover a.title { color: var(--own); text-decoration: underline; text-decoration-thickness: .07em; }
-.path p { margin: 0; }
+.path p { margin: 0; text-wrap: balance; } /* so the minutes do not stand alone on a line */
+.path p > .quiet { white-space: nowrap; }
 .path .later { color: var(--quiet); padding-bottom: .6rem; }
 .path .later .number { height: 1.8rem; }
 .path .later p { padding-top: .1rem; }

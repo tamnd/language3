@@ -29,6 +29,7 @@ PEOPLE = {
     "fr": ("vy", "josette", "riri"),
     "de": ("kowalski", "mai", "jana"),
     "hi": ("tara", "nana", "naina"),
+    "km": ("ta", "lan", "neary"),
 }
 KEEP = ("title", "author", "source", "licence", "licence_url", "changes", "alt")
 
