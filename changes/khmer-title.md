@@ -1,0 +1,1 @@
+- Fixed: The Khmer page is not wider than a small phone.
