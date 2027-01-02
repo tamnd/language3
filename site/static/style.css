@@ -50,11 +50,11 @@ code { font-size: .9em; }
 .top [aria-current] { color: var(--quiet); }
 .brand { font-size: 1.25rem; margin-right: auto; }
 .theme { font: inherit; background: none; border: 0; padding-inline: 0; cursor: pointer; }
-.speak { display: flex; gap: .9rem; align-items: center; order: 1; flex-basis: 100%; }
+.speak { display: flex; gap: .9rem; align-items: center; flex: 1 1 calc(100% - 5rem); }
 .speak > span { color: var(--quiet); }
 .speak [aria-current] { color: var(--ink); font-weight: 700; }
 :root[data-theme="dark"] .to-dark, :root:not([data-theme="dark"]) .to-light { display: none; }
-@media (min-width: 58rem) { .speak { order: 0; flex-basis: auto; } }
+@media (min-width: 58rem) { .speak { flex: none; } }
 main { padding-block: clamp(1.4rem, 4vw, 3.4rem) clamp(3rem, 7vw, 6rem); }
 footer { padding-block: 1rem 3rem; font-size: .86rem; color: var(--quiet); }
 footer ul { display: flex; flex-wrap: wrap; gap: 0 1.2rem; }
@@ -89,6 +89,20 @@ footer p { max-width: none; margin: 0 0 .3rem; }
   .names .name { font-size: 1.9rem; }
 }
 @media (prefers-reduced-motion: reduce) { .disc .body, .shelf img { transition: none; } }
+
+/* The page Learn: each language with its levels */
+
+.all { display: grid; gap: 1.8rem 3rem; margin-top: 2.2rem; }
+.all h2 { font-size: 1.9rem; }
+.all h2 a { color: var(--own); text-decoration: none; }
+.all h2 a:hover { text-decoration: underline; text-decoration-thickness: .07em; }
+.all h2 small { margin-left: .3rem; font: 400 1rem var(--text), var(--cjk), sans-serif; color: var(--quiet); }
+.all ul { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+.all ul a { display: inline-block; padding-block: .5rem; color: var(--ink); text-decoration: none; white-space: nowrap; }
+.all ul a:hover { text-decoration: underline; text-decoration-color: var(--own); text-decoration-thickness: .1em; }
+.all ul b { font-family: var(--title); font-weight: 800; font-size: 1.25rem; }
+.all ul span { font-size: .92rem; color: var(--quiet); }
+@media (min-width: 44rem) { .all { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.4rem 3rem; } }
 
 /* The page of a language */
 

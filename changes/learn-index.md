@@ -1,0 +1,1 @@
+- Added: The page `/learn/` has all languages with lessons, and a link to each level that is online. It is in the menu of each page.
